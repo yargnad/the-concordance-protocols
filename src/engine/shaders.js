@@ -320,3 +320,48 @@ export function createSteamMaterial() {
     side: 2 // THREE.DoubleSide
   };
 }
+
+// Fresnel-Feathered Soft Volumetric Light-Cone Shader (zero hard geometric edges!)
+export function createSoftConeMaterial(r = 1.0, g = 0.72, b = 0.38, opacity = 0.22) {
+  return {
+    uniforms: {
+      uColor: { value: [r, g, b] },
+      uOpacity: { value: opacity }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      void main() {
+        vUv = uv;
+        vNormalView = normalize(normalMatrix * normal);
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vViewPos = mvPos.xyz;
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      void main() {
+        vec3 N = normalize(vNormalView);
+        vec3 V = normalize(-vViewPos);
+        // Smooth Fresnel fade to 0.0 at silhouette edges
+        float edge = pow(abs(dot(N, V)), 2.1);
+        // Soft attenuation at bottom (ground) and top (fixture)
+        float vert = smoothstep(0.0, 0.42, vUv.y) * smoothstep(1.0, 0.88, vUv.y);
+        // Stronger glow near the lamp fixture at top
+        float falloff = mix(0.28, 1.0, vUv.y * vUv.y);
+        float a = edge * vert * falloff * uOpacity;
+        gl_FragColor = vec4(uColor, a);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: 2, // THREE.AdditiveBlending
+    side: 2 // THREE.DoubleSide
+  };
+}

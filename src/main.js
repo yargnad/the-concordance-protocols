@@ -77,7 +77,7 @@ scene.background = new THREE.Color('#090d12');
 scene.fog = new THREE.FogExp2('#0c131b', 0.020);
 scene.environment = createNightCityEnvMap(renderer);
 
-const camera = new THREE.PerspectiveCamera(config.fov, window.innerWidth / window.innerHeight, 0.1, 140);
+const camera = new THREE.PerspectiveCamera(config.fov, window.innerWidth / window.innerHeight, 0.1, 260);
 camera.rotation.order = 'YXZ';
 
 const composer = new EffectComposer(renderer);
@@ -571,9 +571,14 @@ function startDialogue(dialogueId) {
   const dlg = dialogueData[dialogueId];
   if (!dlg) return;
   let nodeId = dlg.start;
-  const firstNode = dlg.nodes[nodeId];
-  if (firstNode && firstNode.conditionFlag) {
-    nodeId = state.flags[firstNode.conditionFlag] ? firstNode.trueNode : firstNode.falseNode;
+  let guard = 0;
+  while (guard++ < 10) {
+    const cur = dlg.nodes[nodeId];
+    if (cur && cur.conditionFlag) {
+      nodeId = state.flags[cur.conditionFlag] ? cur.trueNode : cur.falseNode;
+    } else {
+      break;
+    }
   }
   renderDialogueNode(dlg, nodeId);
   openModal(elDlgModal);
@@ -1259,7 +1264,7 @@ function animate(now) {
     const dimFactor = state.brownoutActive ? (0.28 + Math.random() * 0.14) : 1.0;
     for (const sl of world.dynamic.streetLights) {
       sl.light.intensity = sl.baseIntensity * dimFactor;
-      sl.cone.material.opacity = 0.085 * dimFactor;
+      if (sl.cone.material.uniforms) sl.cone.material.uniforms.uOpacity.value = 0.24 * dimFactor;
     }
     if (world.dynamic.utilityLight) {
       world.dynamic.utilityLight.intensity = state.brownoutActive ? (4.0 + Math.sin(elapsed * 16) * 1.5) : 0.45;
@@ -1277,7 +1282,9 @@ function animate(now) {
       world.dynamic.harmonizerLimbs.legL.rotation.x = swing;
       world.dynamic.harmonizerLimbs.legR.rotation.x = -swing;
     }
-    world.dynamic.harmonizerCone.material.opacity = state.brownoutActive ? 0.025 : 0.12;
+    if (world.dynamic.harmonizerCone.material.uniforms) {
+      world.dynamic.harmonizerCone.material.uniforms.uOpacity.value = state.brownoutActive ? 0.05 : 0.22;
+    }
 
     if (state.mode === 'playing' && !state.brownoutActive && !state.shroudActive && !state.flags.high_sync_pass && state.currentZone === 'street') {
       state.harmonizerAlertCooldown = Math.max(0, state.harmonizerAlertCooldown - dt);
@@ -1426,6 +1433,11 @@ function animate(now) {
     world.dynamic.searchlight.rotation.y = Math.sin(elapsed * 0.22) * 0.95;
   }
 
+  // Keep procedural storm sky dome centered on camera (zero clipping from any zone!)
+  if (world.dynamic.skyDome) {
+    world.dynamic.skyDome.position.copy(camera.position);
+  }
+
   // Update custom GLSL Post-Processing ShaderPass uniforms
   postPass.uniforms.uTime.value = elapsed;
   const targetRainLens = (state.mode === 'playing' && state.currentZone === 'street' && config.preset !== 'low') ? 1.0 : 0.0;
@@ -1433,7 +1445,7 @@ function animate(now) {
   const targetShroud = state.shroudActive ? 1.0 : 0.0;
   postPass.uniforms.uShroud.value += (targetShroud - postPass.uniforms.uShroud.value) * Math.min(1, dt * 4.0);
   glitchEnergy = Math.max(0, glitchEnergy - dt * 1.6);
-  postPass.uniforms.uGlitch.value = glitchEnergy + (state.brownoutActive && state.currentZone === 'street' ? 0.14 : 0.0);
+  postPass.uniforms.uGlitch.value = glitchEnergy + (state.brownoutActive && state.currentZone === 'street' ? 0.06 : 0.0);
 
   composer.render();
 }

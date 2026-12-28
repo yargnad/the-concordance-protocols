@@ -19,7 +19,8 @@ import {
   createRainGlassMaterial,
   createSteamMaterial,
   createStormSkyMaterial,
-  createDustMotesMaterial
+  createDustMotesMaterial,
+  createSoftConeMaterial
 } from './shaders.js';
 
 export function buildWorld(scene) {
@@ -36,6 +37,7 @@ export function buildWorld(scene) {
     rainGlassMat: null,
     steamMat: null,
     skyMat: null,
+    skyDome: null,
     dustMat: null,
     zephyrRedBeacons: [],
     transitPod: null,
@@ -130,8 +132,10 @@ export function buildWorld(scene) {
     torso.position.y = 1.01; torso.castShadow = true; g.add(torso);
     const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.22, 0.065, 16), bootMat);
     belt.position.y = 1.06; g.add(belt);
-    const shoulders = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 0.23), coatMat);
+    const shoulders = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.13, 0.21), coatMat);
     shoulders.position.y = 1.42; shoulders.castShadow = true; g.add(shoulders);
+    const shCapL = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), coatMat); shCapL.position.set(-0.215, 1.41, 0);
+    const shCapR = shCapL.clone(); shCapR.position.x = 0.215; g.add(shCapL, shCapR);
     // Subtle lapel V-front
     const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.06), accMat);
     lapel.position.set(0, 1.32, 0.13); g.add(lapel);
@@ -142,12 +146,12 @@ export function buildWorld(scene) {
     const bootL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.2), bootMat); bootL.position.set(0, -0.33, 0.04); legL.add(bootL);
     const legR = legL.clone(); legR.position.x = 0.1; g.add(legL, legR);
 
-    // Tapered arms & hands
+    // Tapered arms & hands (tucked naturally into coat shoulders)
     const armGeo = new THREE.CylinderGeometry(0.056, 0.044, 0.58, 10);
-    const armL = new THREE.Mesh(armGeo, coatMat); armL.position.set(-0.27, 1.12, 0); armL.castShadow = true;
+    const armL = new THREE.Mesh(armGeo, coatMat); armL.position.set(-0.228, 1.12, 0); armL.castShadow = true;
     const handL = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), style === 'harmonizer' ? bootMat : skinMat);
     handL.position.y = -0.31; armL.add(handL);
-    const armR = armL.clone(); armR.position.x = 0.27; g.add(armL, armR);
+    const armR = armL.clone(); armR.position.x = 0.228; g.add(armL, armR);
 
     // Turned-up collar & neck
     const collar = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.042, 8, 16), accMat);
@@ -190,9 +194,11 @@ export function buildWorld(scene) {
   // PROCEDURAL GLSL STORMY NIGHT SKY DOME + GLOBAL LIGHTING & ZEPHYR TOWER
   // =========================================================================
   const skyMat = new THREE.ShaderMaterial(createStormSkyMaterial());
-  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(120, 28, 18), skyMat);
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(105, 48, 32), skyMat);
+  skyDome.frustumCulled = false;
   scene.add(skyDome);
   dynamic.skyMat = skyMat;
+  dynamic.skyDome = skyDome;
 
   const ambient = new THREE.AmbientLight('#4e647a', 0.9);
   const hemi = new THREE.HemisphereLight('#8cb0cc', '#222830', 0.9);
@@ -814,8 +820,7 @@ export function buildWorld(scene) {
     scene.add(post, cap);
   }
 
-  // Warm Sodium-Vapor Streetlamps
-  const coneMat = new THREE.MeshBasicMaterial({ color: '#ffbe70', transparent: true, opacity: 0.085, depthWrite: false, side: THREE.DoubleSide });
+  // Warm Sodium-Vapor Streetlamps (Fresnel-feathered soft volumetric cones!)
   const lampPositions = [[-6.8, 20], [6.8, 20], [-6.8, 32], [6.8, 32], [-6.8, 46], [6.8, 46]];
   for (const [lx, lz] of lampPositions) {
     addBox(0.14, 5.4, 0.14, lx, 2.7, lz, darkMetalMat, true, true);
@@ -829,7 +834,8 @@ export function buildWorld(scene) {
     pLight.position.set(bulb.position.x, 4.9, lz);
     scene.add(pLight);
 
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(3.4, 5.2, 18, 1, true), coneMat.clone());
+    const coneMat = new THREE.ShaderMaterial(createSoftConeMaterial(1.0, 0.74, 0.42, 0.24));
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(3.5, 5.2, 24, 1, true), coneMat);
     cone.position.set(bulb.position.x, 2.6, lz);
     scene.add(cone);
 
@@ -884,13 +890,13 @@ export function buildWorld(scene) {
     dialogueId: 'elena'
   });
 
-  // Patrolling 3B-Model Harmonizer
+  // Patrolling 3B-Model Harmonizer (with soft Fresnel cyan scanner cone!)
   const harm = createCharacter(0, 29, '#191d22', '#8fa8b8', 0, 'harmonizer');
   const visor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.045, 0.14), new THREE.MeshBasicMaterial({ color: '#b8ebff' }));
   visor.position.set(0, 1.67, 0.11); harm.group.add(visor);
   const scanCone = new THREE.Mesh(
-    new THREE.ConeGeometry(2.2, 6.2, 18, 1, true),
-    new THREE.MeshBasicMaterial({ color: '#9ad8ff', transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide })
+    new THREE.ConeGeometry(2.1, 6.2, 24, 1, true),
+    new THREE.ShaderMaterial(createSoftConeMaterial(0.56, 0.84, 1.0, 0.22))
   );
   scanCone.rotation.x = -Math.PI / 2; scanCone.position.set(0, 1.45, 3.2); harm.group.add(scanCone);
   const harmLight = new THREE.PointLight('#8ad0ff', 6.5, 11, 1.5); harmLight.position.set(0, 1.6, 1.8); harm.group.add(harmLight);
