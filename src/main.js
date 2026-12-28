@@ -12,6 +12,7 @@ import { Soundscape } from './engine/audio.js';
 import { VoiceEngine } from './engine/voices.js';
 import { createNightCityEnvMap } from './engine/textures.js';
 import { buildWorld } from './engine/world.js';
+import { upgradeWorldWithGLTF, updateCharacterAnimations } from './engine/assets.js';
 import { createInterludeEngine } from './engine/interludes.js';
 import { createMinigameEngine } from './engine/minigames.js';
 import { ConcordancePostShader } from './engine/shaders.js';
@@ -66,6 +67,7 @@ const PRESETS = {
 // ============================================================================
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.info.autoReset = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.38;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -106,6 +108,8 @@ function setTabTitle(title) {
 const sound = new Soundscape();
 const voices = new VoiceEngine();
 const world = buildWorld(scene);
+let animState = null;
+upgradeWorldWithGLTF(world, scene).then((res) => { animState = res; });
 
 // ============================================================================
 // APPLY GRAPHICS, CAMERA & AUDIO SETTINGS IN REAL TIME
@@ -1163,18 +1167,22 @@ let fpsTimer = 0;
 
 function animate(now) {
   requestAnimationFrame(animate);
-  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  const rawDt = Math.max(0.001, (now - lastTime) / 1000);
+  const dt = Math.min(0.05, rawDt);
   lastTime = now;
   elapsed += dt;
+  let isPlayerMoving = false;
 
-  // Live Performance Telemetry HUD + Adaptive Dynamic Resolution Scaling (Auto-DRS)
+  // Live Performance Telemetry HUD (TRUE wall-clock FPS, real ms, cumulative Draw Calls & Triangles!)
   fpsFrames++;
-  fpsTimer += dt;
-  if (fpsTimer >= 0.6) {
+  fpsTimer += rawDt;
+  if (fpsTimer >= 0.5) {
     const fps = Math.round(fpsFrames / fpsTimer);
     const ms = ((fpsTimer / fpsFrames) * 1000).toFixed(1);
     const dc = renderer.info.render.calls;
-    elFps.textContent = `${fps} FPS · ${ms}ms · ${dc} DC · ${Math.round(activeDrsScale * 100)}%`;
+    const tris = renderer.info.render.triangles;
+    const triStr = tris >= 1000 ? `${(tris / 1000).toFixed(1)}k` : `${tris}`;
+    elFps.textContent = `${fps} FPS · ${ms}ms · ${dc} DC · ${triStr} TRIS · ${Math.round(activeDrsScale * 100)}%`;
 
     if (config.autoDrs && state.mode === 'playing') {
       if (fps < 48 && activeDrsScale > 0.55) {
@@ -1339,6 +1347,7 @@ function animate(now) {
       if (canMoveTo(nx, state.playerPos.z)) { state.playerPos.x = nx; moving = true; }
       if (canMoveTo(state.playerPos.x, nz)) { state.playerPos.z = nz; moving = true; }
     }
+    isPlayerMoving = moving;
 
     // Zone detection & dynamic rain muffling + shop bell
     const zInfo = detectZone(state.playerPos.x, state.playerPos.z);
@@ -1447,6 +1456,10 @@ function animate(now) {
   glitchEnergy = Math.max(0, glitchEnergy - dt * 1.6);
   postPass.uniforms.uGlitch.value = glitchEnergy + (state.brownoutActive && state.currentZone === 'street' ? 0.06 : 0.0);
 
+  // Advance skeletal GLB AnimationMixers (Harmonizer patrol, Jonas walk, NPC idle & head-tracking)
+  updateCharacterAnimations(animState, dt, elapsed, isPlayerMoving, state.playerPos);
+
+  renderer.info.reset();
   composer.render();
 }
 

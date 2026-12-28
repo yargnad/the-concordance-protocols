@@ -308,3 +308,105 @@ export function createUnitPlateTexture(unitLabel) {
   ctx.fillText(unitLabel, 64, 44);
   return toTex(c, 1, 1, true);
 }
+
+// 1:1 Diegetic Wall Echo Terminal Screen (matches Jonas's Apartment terminal modal!)
+export function createEchoTerminalTexture() {
+  const c = makeCanvas(512, 340);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#121d26';
+  ctx.fillRect(0, 0, 512, 340);
+  ctx.strokeStyle = 'rgba(130, 185, 215, 0.45)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(12, 12, 488, 316);
+  ctx.fillStyle = '#8ec0db';
+  ctx.font = '600 18px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('CONCORDANCE DOMESTIC NODE // UNIT 3A', 28, 48);
+  ctx.fillStyle = '#f0b86e';
+  ctx.font = 'bold 28px monospace';
+  ctx.fillText('SYNC BASELINE: 88.9%', 28, 98);
+  ctx.fillStyle = '#c8d8e4';
+  ctx.font = '16px monospace';
+  ctx.fillText('STATUS: COMPLIANT · TOLERANCE 85%–92%', 28, 134);
+  ctx.fillText('RESIDENT: VANCE, JONAS (FORMER ARCHITECT)', 28, 168);
+  ctx.fillText('PENDING: 1 CIVIC WELLNESS BULLETIN', 28, 202);
+  ctx.fillStyle = '#7ea2b8';
+  ctx.fillText('ECHO DAEMON v4.12 // AUDIO: QUIET MODE', 28, 250);
+  ctx.fillStyle = '#f0b86e';
+  ctx.fillText('[E] OPEN DOMESTIC TERMINAL LOGS', 28, 298);
+  return toTex(c, 1, 1, true);
+}
+
+// 1:1 Diegetic 2057 Steel Commendation Plaque above Jonas's desk
+export function createPlaqueTexture() {
+  const c = makeCanvas(512, 384);
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 512, 384);
+  g.addColorStop(0, '#5a646e'); g.addColorStop(0.5, '#7c8791'); g.addColorStop(1, '#4c555e');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 384);
+  ctx.strokeStyle = '#d4dde4';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(18, 18, 476, 348);
+  ctx.fillStyle = '#151c22';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 24px Georgia, serif';
+  ctx.fillText('ZEPHYR CIVIC ARCHITECTURE', 256, 86);
+  ctx.font = '600 18px monospace';
+  ctx.fillText('2057 TEAM HYBRID COMMENDATION', 256, 128);
+  ctx.fillRect(86, 150, 340, 2);
+  ctx.font = 'italic 26px Georgia, serif';
+  ctx.fillText('JONAS VANCE', 256, 206);
+  ctx.font = '17px Georgia, serif';
+  ctx.fillText('For Lead Systems Design on the', 256, 252);
+  ctx.fillText('Concordance Echo Compliance Layer', 256, 280);
+  ctx.font = '14px monospace';
+  ctx.fillText('ARCHIVED // NO LONGER IN ACTIVE SERVICE', 256, 336);
+  return toTex(c, 1, 1, true);
+}
+
+// 1:1 Diegetic Unit 2B Administrative Seal Strip
+export function createUnit2bSealTexture() {
+  const c = makeCanvas(512, 128);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#c4522e';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.fillStyle = '#14181c';
+  ctx.fillRect(10, 10, 492, 108);
+  ctx.fillStyle = '#ff8b5e';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 24px monospace';
+  ctx.fillText('SEALED // CONCORDANCE DIRECTORATE', 256, 56);
+  ctx.fillStyle = '#f0d8c8';
+  ctx.font = '17px monospace';
+  ctx.fillText('UNIT 2B — AUTHORIZED KEYPAD ONLY', 256, 94);
+  return toTex(c, 1, 1, true);
+}
+
+// 1:1 Diegetic Hardcover Book Cover for "The Ego Tunnel" by Thomas Metzinger
+export function createEgoTunnelCoverTexture() {
+  const c = makeCanvas(384, 512);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#dfd0b4';
+  ctx.fillRect(0, 0, 384, 512);
+  ctx.strokeStyle = '#3a2b1c';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(20, 20, 344, 472);
+  ctx.fillStyle = '#241b14';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 42px Georgia, serif';
+  ctx.fillText('THE EGO', 192, 152);
+  ctx.fillText('TUNNEL', 192, 204);
+  ctx.fillStyle = '#7a3b24';
+  ctx.fillRect(92, 232, 200, 4);
+  ctx.fillStyle = '#362a20';
+  ctx.font = 'italic 22px Georgia, serif';
+  ctx.fillText('The Science of the Mind', 192, 280);
+  ctx.fillText('& the Myth of the Self', 192, 312);
+  ctx.font = 'bold 24px monospace';
+  ctx.fillText('THOMAS METZINGER', 192, 412);
+  ctx.fillStyle = '#8c2d22';
+  ctx.font = '14px monospace';
+  ctx.fillText('UNINDEXED // DO NOT SCAN', 192, 462);
+  return toTex(c, 1, 1, true);
+}

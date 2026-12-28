@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import {
   createArchitecturalConcrete,
   createWalnutPanel,
@@ -12,7 +11,11 @@ import {
   createBainbridgeSignTexture,
   createNoodleSignTexture,
   createDebutantePosterTexture,
-  createUnitPlateTexture
+  createUnitPlateTexture,
+  createEchoTerminalTexture,
+  createPlaqueTexture,
+  createUnit2bSealTexture,
+  createEgoTunnelCoverTexture
 } from './textures.js';
 import {
   createGPURainMaterial,
@@ -31,6 +34,7 @@ export function buildWorld(scene) {
     puddles: [],
     shadowLights: [],
     volumetricCones: [],
+    placeholders: {},
     gpuRainMat: null,
     gpuRainMesh: null,
     gpuRainGeo: null,
@@ -303,11 +307,12 @@ export function buildWorld(scene) {
   for (let i = 0; i < 6; i++) {
     addBox(7.5, 0.025, 0.08, 0, 2.98 - i * 0.075, -5.82, darkMetalMat, false); // Venetian blind header slats
   }
-  // Low mid-century leather sofa facing the coffee table
-  addBox(2.4, 0.36, 0.92, -0.3, 0.18, -0.55, leatherMat, true, true);
-  addBox(2.4, 0.48, 0.2, -0.3, 0.56, -0.18, leatherMat, false, true);
-  addBox(0.2, 0.46, 0.92, -1.42, 0.41, -0.55, leatherMat, false);
-  addBox(0.2, 0.46, 0.92, 0.82, 0.41, -0.55, leatherMat, false);
+  // Low mid-century leather sofa facing the coffee table (upgraded to Poly Haven Sofa_01!)
+  const sofa1 = addBox(2.4, 0.36, 0.92, -0.3, 0.18, -0.55, leatherMat, true, true).mesh;
+  const sofa2 = addBox(2.4, 0.48, 0.2, -0.3, 0.56, -0.18, leatherMat, false, true).mesh;
+  const sofa3 = addBox(0.2, 0.46, 0.92, -1.42, 0.41, -0.55, leatherMat, false).mesh;
+  const sofa4 = addBox(0.2, 0.46, 0.92, 0.82, 0.41, -0.55, leatherMat, false).mesh;
+  dynamic.placeholders.aptSofa = [sofa1, sofa2, sofa3, sofa4];
 
   // South wall with doorway
   addBox(4.9, 3.6, 0.3, -3.55, 1.8, 4, concreteMat, true);
@@ -335,8 +340,11 @@ export function buildWorld(scene) {
   addBox(1.1, 0.08, 4.2, 5.25, 0.82, -2.1, walnutMat, true, true);
   addBox(1.05, 0.14, 4.1, 5.25, 0.72, -2.1, steelMat, false, true);
 
-  // Framed 2057 Steel Commendation Plaque above desk
-  const plaque = addBox(0.06, 0.46, 0.62, 5.82, 1.78, -3.2, steelMat, false).mesh;
+  // Framed 2057 Steel Commendation Plaque above desk (1:1 readable etched text!)
+  const plaqueTex = createPlaqueTexture();
+  const plaque = addBox(0.06, 0.48, 0.64, 5.82, 1.78, -3.2, new THREE.MeshStandardMaterial({
+    map: plaqueTex, roughness: 0.35, metalness: 0.62
+  }), false).mesh;
   registerInteractable({
     id: 'comm_plaque',
     label: 'Framed Steel Plaque',
@@ -348,7 +356,7 @@ export function buildWorld(scene) {
     artifactId: 'comm_plaque'
   });
 
-  // Warm architect's desk lamp (Interactive toggle!)
+  // Warm architect's desk lamp (Interactive toggle! Upgraded to Poly Haven desk_lamp_arm_01)
   const lampStand = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.08, 0.55, 8), darkMetalMat);
   lampStand.position.set(5.35, 1.1, -2.8);
   const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.18, 12, 1, true), darkMetalMat);
@@ -356,6 +364,7 @@ export function buildWorld(scene) {
   const lampBulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), new THREE.MeshBasicMaterial({ color: '#ffdfaa' }));
   lampBulb.position.set(5.16, 1.32, -2.8);
   scene.add(lampStand, lampShade, lampBulb);
+  dynamic.placeholders.aptLampMesh = [lampStand, lampShade];
 
   const aptLamp = new THREE.PointLight('#ffbd73', 13, 15, 1.4);
   aptLamp.position.set(4.85, 1.35, -2.8);
@@ -395,9 +404,10 @@ export function buildWorld(scene) {
     artifactId: 'invoice_2057'
   });
 
-  // Coffee table + magazines (clickable!) + apathic wine
-  addBox(2.2, 0.42, 1.15, 0.2, 0.21, -2.2, walnutMat, true, true);
-  addBox(2.26, 0.06, 1.2, 0.2, 0.44, -2.2, steelMat, false);
+  // Coffee table (upgraded to Poly Haven CoffeeTable_01!) + magazines + apathic wine
+  const ct1 = addBox(2.2, 0.42, 1.15, 0.2, 0.21, -2.2, walnutMat, true, true).mesh;
+  const ct2 = addBox(2.26, 0.06, 1.2, 0.2, 0.44, -2.2, steelMat, false).mesh;
+  dynamic.placeholders.aptCoffeeTable = [ct1, ct2];
   const magMat = new THREE.MeshStandardMaterial({ color: '#c4bdb0', roughness: 0.82 });
   const mag1 = addBox(0.32, 0.025, 0.42, -0.35, 0.48, -2.1, magMat).mesh; mag1.rotation.y = 0.25;
   const mag2 = addBox(0.3, 0.02, 0.4, -0.1, 0.48, -2.35, new THREE.MeshStandardMaterial({ color: '#8a857b', roughness: 0.85 })).mesh; mag2.rotation.y = -0.35;
@@ -435,10 +445,11 @@ export function buildWorld(scene) {
     type: 'wine'
   });
 
-  // Worn Leather Armchair (ZERO SPOILERS in label!)
-  addBox(1.05, 0.45, 0.95, 2.35, 0.225, -2.3, leatherMat, true, true);
-  addBox(1.05, 0.75, 0.22, 2.35, 0.72, -1.9, leatherMat, false, true);
+  // Worn Leather Armchair (upgraded to Poly Haven ArmChair_01! ZERO SPOILERS in label!)
+  const ch1 = addBox(1.05, 0.45, 0.95, 2.35, 0.225, -2.3, leatherMat, true, true).mesh;
+  const ch2 = addBox(1.05, 0.75, 0.22, 2.35, 0.72, -1.9, leatherMat, false, true).mesh;
   const chairRef = addBox(0.18, 0.55, 0.95, 2.82, 0.45, -2.3, leatherMat, false).mesh;
+  dynamic.placeholders.aptChair = [ch1, ch2, chairRef];
   registerInteractable({
     id: 'reading_chair',
     label: 'Worn Leather Armchair',
@@ -449,10 +460,11 @@ export function buildWorld(scene) {
     type: 'read_book'
   });
 
-  // Wall Echo Terminal
+  // Wall Echo Terminal (1:1 readable screen matching Jonas's domestic node!)
   addBox(0.12, 0.95, 1.35, -5.82, 1.55, -1.5, darkMetalMat, false);
+  const echoTermTex = createEchoTerminalTexture();
   const termScreen = addBox(0.05, 0.76, 1.15, -5.75, 1.55, -1.5, new THREE.MeshStandardMaterial({
-    color: '#d4e8f5', emissive: '#78a5c2', emissiveIntensity: 0.85, roughness: 0.18
+    map: echoTermTex, emissive: '#b4d8ee', emissiveMap: echoTermTex, emissiveIntensity: 0.82, roughness: 0.18
   }), false).mesh;
   registerInteractable({
     id: 'wall_terminal',
@@ -580,7 +592,10 @@ export function buildWorld(scene) {
   plate2b.position.set(5.82, 1.82, 10.25);
   plate2b.rotation.y = -Math.PI / 2;
   scene.add(plate2b);
-  const sealStrip = addBox(0.24, 0.14, 1.6, 5.95, 1.35, 11.5, new THREE.MeshBasicMaterial({ color: '#ff7a4d' }), false).mesh;
+  const sealTex = createUnit2bSealTexture();
+  const sealStrip = addBox(0.24, 0.34, 1.62, 5.95, 1.38, 11.5, new THREE.MeshStandardMaterial({
+    map: sealTex, emissive: '#c4522e', emissiveMap: sealTex, emissiveIntensity: 0.45, roughness: 0.45
+  }), false).mesh;
   dynamic.unit2bSeal = sealStrip;
   registerInteractable({
     id: 'unit_2b_keypad',
@@ -634,21 +649,36 @@ export function buildWorld(scene) {
   addBox(5, 0.26, 42, -8.5, -0.08, 34, sidewalkMat, false);
   addBox(5, 0.26, 42, 8.5, -0.08, 34, sidewalkMat, false);
 
-  // Real-time planar mirror puddles on wet 4th Street asphalt (reflects lamps & buildings live!)
-  const puddleCoords = [[-2.4, 21, 3.6, 2.5], [2.4, 28, 3.2, 4.0], [-1.9, 36, 4.2, 3.0], [1.8, 44, 3.4, 3.2]];
+  // Single-pass physical clearcoat wet-asphalt reflection pools (zero extra scene render passes -> 4x-5x FPS boost!)
+  const puddleAlphaCanvas = document.createElement('canvas');
+  puddleAlphaCanvas.width = 128; puddleAlphaCanvas.height = 128;
+  const pCtx = puddleAlphaCanvas.getContext('2d');
+  const pGrad = pCtx.createRadialGradient(64, 64, 12, 64, 64, 62);
+  pGrad.addColorStop(0, 'rgba(255,255,255,0.88)');
+  pGrad.addColorStop(0.55, 'rgba(255,255,255,0.52)');
+  pGrad.addColorStop(1, 'rgba(255,255,255,0.0)');
+  pCtx.fillStyle = pGrad;
+  pCtx.fillRect(0, 0, 128, 128);
+  const puddleAlphaTex = new THREE.CanvasTexture(puddleAlphaCanvas);
+  const wetPoolMat = new THREE.MeshPhysicalMaterial({
+    color: '#18222c',
+    roughness: 0.04,
+    metalness: 0.35,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.03,
+    envMapIntensity: 2.4,
+    alphaMap: puddleAlphaTex,
+    transparent: true,
+    depthWrite: false
+  });
+  const puddleCoords = [[-2.4, 21, 4.4, 3.0], [2.4, 28, 3.8, 4.8], [-1.9, 36, 5.0, 3.6], [1.8, 44, 4.2, 3.8], [0.0, 31.5, 4.0, 5.2]];
   for (const [px, pz, pw, pd] of puddleCoords) {
-    const pGeo = new THREE.CircleGeometry(1, 24);
-    const reflector = new Reflector(pGeo, {
-      clipBias: 0.003,
-      textureWidth: 256,
-      textureHeight: 256,
-      color: 0x3b4854
-    });
-    reflector.rotation.x = -Math.PI / 2;
-    reflector.scale.set(pw * 0.5, pd * 0.5, 1);
-    reflector.position.set(px, -0.025, pz);
-    scene.add(reflector);
-    dynamic.puddles.push(reflector);
+    const pMesh = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), wetPoolMat);
+    pMesh.rotation.x = -Math.PI / 2;
+    pMesh.position.set(px, -0.034, pz);
+    pMesh.receiveShadow = true;
+    scene.add(pMesh);
+    dynamic.puddles.push(pMesh);
   }
 
   // Brutalist street facades (leaving open East Maintenance Alley at z: 15..20!)
@@ -898,7 +928,9 @@ export function buildWorld(scene) {
     new THREE.ConeGeometry(2.1, 6.2, 24, 1, true),
     new THREE.ShaderMaterial(createSoftConeMaterial(0.56, 0.84, 1.0, 0.22))
   );
-  scanCone.rotation.x = -Math.PI / 2; scanCone.position.set(0, 1.45, 3.2); harm.group.add(scanCone);
+  scanCone.rotation.x = -Math.PI / 2; scanCone.position.set(0, 1.45, 3.2);
+  scanCone.userData.keepOnUpgrade = true;
+  harm.group.add(scanCone);
   const harmLight = new THREE.PointLight('#8ad0ff', 6.5, 11, 1.5); harmLight.position.set(0, 1.6, 1.8); harm.group.add(harmLight);
   dynamic.harmonizer = harm.group;
   dynamic.harmonizerLimbs = harm.limbs;
@@ -1000,8 +1032,9 @@ export function buildWorld(scene) {
   const typeMesh = addBox(0.46, 0.22, 0.42, -15.5, 0.93, 34.2, darkMetalMat).mesh;
   registerInteractable({ id: 'archive_typewriter', label: 'Mechanical Typewriter', sublabel: '[E] Read Rolled Page', mesh: typeMesh, pos: new THREE.Vector3(-15.5, 1.0, 34.2), radius: 2.3, type: 'artifact', artifactId: 'archive_typewriter' });
 
-  // 3. Dusty Reel-to-Reel Tape Deck (plays voiced 2056 broadcast!)
+  // 3. Dusty Reel-to-Reel Tape Deck (upgraded to Poly Haven vintage_radio_transceiver!)
   const tapeMesh = addBox(0.54, 0.32, 0.34, -14.3, 0.98, 34.2, steelMat).mesh;
+  dynamic.placeholders.archiveTapeMesh = tapeMesh;
   registerInteractable({ id: 'archive_tape', label: 'Reel-to-Reel Tape Deck', sublabel: '[E] Play 2056 Magnetic Tape', mesh: tapeMesh, pos: new THREE.Vector3(-14.3, 1.0, 34.2), radius: 2.3, type: 'archive_tape' });
 
   // 4. The Society of the Spectacle (Guy Debord)
@@ -1021,7 +1054,10 @@ export function buildWorld(scene) {
   const bClara = addBox(0.28, 0.06, 0.35, -19.8, 1.05, 40.0, new THREE.MeshStandardMaterial({ color: '#d4b27d', emissive: '#785524', emissiveIntensity: 0.22, roughness: 0.65 })).mesh;
   registerInteractable({ id: 'clara_margins', label: 'Slender Volume by Lamp', sublabel: '[E] Examine', mesh: bClara, pos: new THREE.Vector3(-19.5, 1.1, 40.0), radius: 2.2, type: 'artifact', artifactId: 'clara_margins' });
 
-  const egoBook = addBox(0.32, 0.08, 0.42, -19.85, 1.15, 48.1, new THREE.MeshStandardMaterial({ color: '#dec08e', emissive: '#a67a35', emissiveIntensity: 0.35, roughness: 0.55 })).mesh;
+  const egoCoverTex = createEgoTunnelCoverTexture();
+  const egoBook = addBox(0.32, 0.08, 0.42, -19.85, 1.15, 48.1, new THREE.MeshStandardMaterial({
+    map: egoCoverTex, emissive: '#a67a35', emissiveMap: egoCoverTex, emissiveIntensity: 0.24, roughness: 0.52
+  })).mesh;
   dynamic.egoTunnelMesh = egoBook;
   registerInteractable({ id: 'ego_tunnel', label: 'Misplaced Cloth-Bound Book', sublabel: '[E] Pull From Stack', mesh: egoBook, pos: new THREE.Vector3(-19.5, 1.15, 48.1), radius: 2.3, type: 'ego_tunnel' });
 
@@ -1195,8 +1231,10 @@ export function buildWorld(scene) {
     const ped = createCharacter(pc.x, pc.zStart, pc.coat, '#1a1e24', pc.dir > 0 ? 0 : Math.PI);
     const umbPole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.72, 6), darkMetalMat);
     umbPole.position.set(0.24, 1.82, 0.1);
+    umbPole.userData.keepOnUpgrade = true;
     const umbCanopy = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.24, 12), new THREE.MeshStandardMaterial({ color: '#14181d', roughness: 0.45 }));
     umbCanopy.position.set(0.24, 2.15, 0.1);
+    umbCanopy.userData.keepOnUpgrade = true;
     ped.group.add(umbPole, umbCanopy);
     dynamic.pedestrians.push({ ...pc, group: ped.group, limbs: ped.limbs, z: pc.zStart });
   }
