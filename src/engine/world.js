@@ -10,6 +10,7 @@ import {
   createChalkboardTexture,
   createKioskScreenTexture
 } from './textures.js';
+import { createGPURainMaterial, createRainGlassMaterial, createSteamMaterial } from './shaders.js';
 
 export function buildWorld(scene) {
   const colliders = [];
@@ -19,8 +20,15 @@ export function buildWorld(scene) {
     puddles: [],
     shadowLights: [],
     volumetricCones: [],
-    rainPoints: null,
-    rainGeo: null,
+    gpuRainMat: null,
+    gpuRainMesh: null,
+    gpuRainGeo: null,
+    rainGlassMat: null,
+    steamMat: null,
+    transitPod: null,
+    pedestrians: [],
+    zephyrCoreGlobe: null,
+    zoneLights: { apartment: [], hallway: [], street: [], bookshop: [], zephyr: [] },
     harmonizer: null,
     harmonizerLimbs: null,
     harmonizerCone: null,
@@ -41,41 +49,36 @@ export function buildWorld(scene) {
     elenaMesh: null,
     milesMesh: null,
     zephyrBeacon: null,
+    searchlight: null,
     jonasAvatar: null,
-    jonasLimbs: null,
-    steamWisps: []
+    jonasLimbs: null
   };
 
-  // Photorealistic PBR Materials
-  const concreteMat = new THREE.MeshStandardMaterial(createArchitecturalConcrete(3, 2));
-  const darkConcreteMat = new THREE.MeshStandardMaterial({
-    ...createArchitecturalConcrete(4, 3),
-    color: new THREE.Color('#6b7278'),
-    roughness: 0.82
-  });
-  const facadeMat = new THREE.MeshStandardMaterial({
-    ...createBrutalistFacade(4, 2),
-    color: new THREE.Color('#7a848c')
-  });
-  const walnutMat = new THREE.MeshStandardMaterial(createWalnutPanel(2, 2));
-  const steelMat = new THREE.MeshStandardMaterial({ color: '#8f98a0', roughness: 0.28, metalness: 0.84 });
-  const darkMetalMat = new THREE.MeshStandardMaterial({ color: '#1e2228', roughness: 0.38, metalness: 0.78 });
-  const leatherMat = new THREE.MeshStandardMaterial({ color: '#452a1b', roughness: 0.48, metalness: 0.08 });
-  const asphaltMat = new THREE.MeshPhysicalMaterial(createWetAsphalt(3, 9));
-  const sidewalkMat = new THREE.MeshStandardMaterial({
-    ...createArchitecturalConcrete(5, 14),
-    color: new THREE.Color('#5a6066'),
-    roughness: 0.34,
-    metalness: 0.22
-  });
-  const bookshopFloorMat = new THREE.MeshStandardMaterial(createBookshopWood(3, 4));
-  const bookshelfMat = new THREE.MeshStandardMaterial(createBookshelfTexture(2, 1));
-  const glassMat = new THREE.MeshPhysicalMaterial({
-    color: '#a9c3d4', transparent: true, opacity: 0.2, roughness: 0.08, metalness: 0.12, clearcoat: 1.0
-  });
-  const puddleMat = new THREE.MeshPhysicalMaterial({
-    color: '#10161e', roughness: 0.04, metalness: 0.45, clearcoat: 1.0, clearcoatRoughness: 0.04, transparent: true, opacity: 0.88
-  });
+  // Photorealistic PBR Materials with synthesized Tangent-Space Normal + Roughness Maps
+  const concreteMat = createArchitecturalConcrete(3, 2);
+  const darkConcreteMat = createArchitecturalConcrete(4, 3);
+  darkConcreteMat.color = new THREE.Color('#6b7278');
+  const facadeMat = createBrutalistFacade(4, 2);
+  const walnutMat = createWalnutPanel(2, 2);
+  const steelMat = new THREE.MeshStandardMaterial({ color: '#8f98a0', roughness: 0.26, metalness: 0.86 });
+  const darkMetalMat = new THREE.MeshStandardMaterial({ color: '#1e2228', roughness: 0.36, metalness: 0.8 });
+  const leatherMat = new THREE.MeshStandardMaterial({ color: '#452a1b', roughness: 0.46, metalness: 0.08 });
+  const asphaltMat = createWetAsphalt(3, 9);
+  const sidewalkMat = createArchitecturalConcrete(5, 14);
+  sidewalkMat.color = new THREE.Color('#5a6066');
+  sidewalkMat.roughness = 0.34;
+  sidewalkMat.metalness = 0.22;
+  const bookshopFloorMat = createBookshopWood(3, 4);
+  const bookshelfMat = createBookshelfTexture(2, 1);
+
+  // Custom GLSL Animated Rain-Streaked Glass Material!
+  const rainGlassMat = new THREE.ShaderMaterial(createRainGlassMaterial());
+  dynamic.rainGlassMat = rainGlassMat;
+  const glassMat = rainGlassMat;
+
+  // GPU Volumetric Steam Material
+  const steamMat = new THREE.ShaderMaterial(createSteamMaterial());
+  dynamic.steamMat = steamMat;
 
   function addBox(w, h, d, x, y, z, mat, collide = false, castShadow = false, receiveShadow = true) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -802,24 +805,92 @@ export function buildWorld(scene) {
     type: 'kaelen_tapes'
   });
 
+  // Holographic Rotating Concordance Network Globe in Zephyr Floor 88
+  const coreGlobe = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(1.15, 2),
+    new THREE.MeshBasicMaterial({ color: '#9ad0f0', wireframe: true, transparent: true, opacity: 0.42 })
+  );
+  coreGlobe.position.set(71, 2.35, -1.5);
+  scene.add(coreGlobe);
+  dynamic.zephyrCoreGlobe = coreGlobe;
+
   // =========================================================================
-  // 3D RAIN PARTICLE SYSTEM
+  // LIVING CITY DETAILS: SKYWAY TRANSIT POD, STEAM PLUMES & UMBRELLA PEDESTRIANS
   // =========================================================================
-  const maxRainCount = 2600;
-  const rainPositions = new Float32Array(maxRainCount * 3);
-  for (let i = 0; i < maxRainCount; i++) {
-    const inNorthView = i < 700;
-    rainPositions[i * 3] = inNorthView ? (Math.random() - 0.5) * 28 : (Math.random() - 0.5) * 24;
-    rainPositions[i * 3 + 1] = Math.random() * 14;
-    rainPositions[i * 3 + 2] = inNorthView ? (-7 - Math.random() * 20) : (14.5 + Math.random() * 40);
+  // Elevated Brutalist Monorail Skyway Bridge crossing above 4th Street
+  addBox(24, 0.75, 2.6, 0, 7.6, 30, darkConcreteMat, false, false, false);
+  addBox(24, 0.25, 0.2, 0, 8.1, 28.8, steelMat, false);
+  addBox(24, 0.25, 0.2, 0, 8.1, 31.2, steelMat, false);
+
+  const podGroup = new THREE.Group();
+  podGroup.position.set(-14, 8.65, 30);
+  const podBody = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.15, 1.5), new THREE.MeshStandardMaterial({ color: '#c4cfd6', roughness: 0.28, metalness: 0.55 }));
+  const podWin = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.36, 1.54), new THREE.MeshBasicMaterial({ color: '#e3f4ff' }));
+  podWin.position.y = 0.14;
+  const podLight = new THREE.PointLight('#bce2fa', 8, 16, 1.5);
+  podLight.position.set(0, -1.1, 0);
+  podGroup.add(podBody, podWin, podLight);
+  scene.add(podGroup);
+  dynamic.transitPod = podGroup;
+
+  // GPU Volumetric Street Steam Plumes rising from 4th Street subway grates
+  const steamCoords = [[-6.0, 24.5], [5.8, 30.5], [-5.8, 39.0], [5.6, 45.0]];
+  for (const [sx, sz] of steamCoords) {
+    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3.8), steamMat);
+    p1.position.set(sx, 1.9, sz);
+    const p2 = p1.clone();
+    p2.rotation.y = Math.PI / 2;
+    scene.add(p1, p2);
+    dynamic.volumetricCones.push(p1, p2);
   }
-  const rainGeo = new THREE.BufferGeometry();
-  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
-  const rainMat = new THREE.PointsMaterial({ color: '#a8c6db', size: 0.085, transparent: true, opacity: 0.48, depthWrite: false });
-  const rainPoints = new THREE.Points(rainGeo, rainMat);
-  scene.add(rainPoints);
-  dynamic.rainPoints = rainPoints;
-  dynamic.rainGeo = rainGeo;
+
+  // Ambient Mid-Sync Pedestrians with Dark Umbrellas strolling 4th Street
+  const pedConfigs = [
+    { x: 7.4, zStart: 18, zEnd: 48, speed: 1.05, dir: 1, coat: '#242b33' },
+    { x: -7.5, zStart: 46, zEnd: 17, speed: 0.92, dir: -1, coat: '#2f2926' }
+  ];
+  for (const pc of pedConfigs) {
+    const ped = createCharacter(pc.x, pc.zStart, pc.coat, '#1a1e24', pc.dir > 0 ? 0 : Math.PI);
+    const umbPole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.72, 6), darkMetalMat);
+    umbPole.position.set(0.24, 1.82, 0.1);
+    const umbCanopy = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.24, 12), new THREE.MeshStandardMaterial({ color: '#14181d', roughness: 0.45 }));
+    umbCanopy.position.set(0.24, 2.15, 0.1);
+    ped.group.add(umbPole, umbCanopy);
+    dynamic.pedestrians.push({ ...pc, group: ped.group, limbs: ped.limbs, z: pc.zStart });
+  }
+
+  // =========================================================================
+  // 100% GPU-DRIVEN INSTANCED 3D RAIN STREAKS (4,500 STREAKS, 0% CPU LOOP!)
+  // =========================================================================
+  const maxRain = 4500;
+  const baseDrop = new THREE.PlaneGeometry(0.014, 0.58);
+  const instGeo = new THREE.InstancedBufferGeometry();
+  instGeo.index = baseDrop.index;
+  instGeo.attributes.position = baseDrop.attributes.position;
+
+  const offsets = new Float32Array(maxRain * 3);
+  const speeds = new Float32Array(maxRain);
+  const phases = new Float32Array(maxRain);
+  for (let i = 0; i < maxRain; i++) {
+    const inNorthView = i < 1200;
+    offsets[i * 3]     = inNorthView ? (Math.random() - 0.5) * 32 : (Math.random() - 0.5) * 26;
+    offsets[i * 3 + 1] = Math.random() * 15;
+    offsets[i * 3 + 2] = inNorthView ? (-7 - Math.random() * 24) : (14.2 + Math.random() * 42);
+    speeds[i] = 13.0 + Math.random() * 6.0;
+    phases[i] = Math.random();
+  }
+  instGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
+  instGeo.setAttribute('aSpeed', new THREE.InstancedBufferAttribute(speeds, 1));
+  instGeo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phases, 1));
+  instGeo.instanceCount = maxRain;
+
+  const gpuRainMat = new THREE.ShaderMaterial(createGPURainMaterial());
+  const gpuRainMesh = new THREE.Mesh(instGeo, gpuRainMat);
+  gpuRainMesh.frustumCulled = false;
+  scene.add(gpuRainMesh);
+  dynamic.gpuRainMat = gpuRainMat;
+  dynamic.gpuRainMesh = gpuRainMesh;
+  dynamic.gpuRainGeo = instGeo;
 
   return { colliders, interactables, dynamic };
 }

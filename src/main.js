@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import './style.css';
 import loreData from './data/lore.json';
@@ -22,6 +23,8 @@ const DEFAULT_CONFIG = {
   preset: 'high',
   resScale: 1.0,
   bloom: true,
+  smaa: true,
+  autoDrs: false,
   shadows: true,
   puddles: true,
   volumetric: true,
@@ -52,17 +55,17 @@ function saveConfig() {
 }
 
 const PRESETS = {
-  low:    { resScale: 0.6,  bloom: false, shadows: false, shadowSize: 256,  puddles: false, volumetric: false, grain: false, rainCount: 550,  bloomStrength: 0.0  },
-  medium: { resScale: 0.85, bloom: true,  shadows: true,  shadowSize: 512,  puddles: true,  volumetric: true,  grain: false, rainCount: 1200, bloomStrength: 0.32 },
-  high:   { resScale: 1.0,  bloom: true,  shadows: true,  shadowSize: 1024, puddles: true,  volumetric: true,  grain: true,  rainCount: 2000, bloomStrength: 0.48 },
-  ultra:  { resScale: 1.4,  bloom: true,  shadows: true,  shadowSize: 2048, puddles: true,  volumetric: true,  grain: true,  rainCount: 2600, bloomStrength: 0.62 }
+  low:    { resScale: 0.6,  bloom: false, smaa: false, shadows: false, shadowSize: 256,  puddles: false, volumetric: false, grain: false, rainCount: 800,  bloomStrength: 0.0  },
+  medium: { resScale: 0.85, bloom: true,  smaa: false, shadows: true,  shadowSize: 512,  puddles: true,  volumetric: true,  grain: false, rainCount: 2000, bloomStrength: 0.32 },
+  high:   { resScale: 1.0,  bloom: true,  smaa: true,  shadows: true,  shadowSize: 1024, puddles: true,  volumetric: true,  grain: true,  rainCount: 3400, bloomStrength: 0.46 },
+  ultra:  { resScale: 1.4,  bloom: true,  smaa: true,  shadows: true,  shadowSize: 2048, puddles: true,  volumetric: true,  grain: true,  rainCount: 4500, bloomStrength: 0.58 }
 };
 
 // ============================================================================
-// RENDERER, POST-PROCESSING (UNREAL BLOOM) & ENVIRONMENT MAP
+// RENDERER, POST-PROCESSING (UNREAL BLOOM + GLSL + SMAA) & ENVIRONMENT MAP
 // ============================================================================
 const canvas = document.getElementById('game-canvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.38;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -81,13 +84,15 @@ const composer = new EffectComposer(renderer);
 const renderPass = new RenderPass(scene, camera);
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.48, 0.55, 0.72
+  0.46, 0.55, 0.72
 );
 const postPass = new ShaderPass(ConcordancePostShader);
+const smaaPass = new SMAAPass(window.innerWidth, window.innerHeight);
 const outputPass = new OutputPass();
 composer.addPass(renderPass);
 composer.addPass(bloomPass);
 composer.addPass(postPass);
+composer.addPass(smaaPass);
 composer.addPass(outputPass);
 
 let glitchEnergy = 0;
@@ -105,8 +110,11 @@ const world = buildWorld(scene);
 // ============================================================================
 // APPLY GRAPHICS, CAMERA & AUDIO SETTINGS IN REAL TIME
 // ============================================================================
-function applyConfig() {
-  const pr = Math.min(window.devicePixelRatio || 1, 2) * config.resScale;
+let activeDrsScale = config.resScale;
+
+function applyConfig(skipDrsReset = false) {
+  if (!skipDrsReset) activeDrsScale = config.resScale;
+  const pr = Math.min(window.devicePixelRatio || 1, 2) * activeDrsScale;
   renderer.setPixelRatio(pr);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   composer.setPixelRatio(pr);
@@ -115,6 +123,7 @@ function applyConfig() {
   const p = PRESETS[config.preset] || PRESETS.high;
   bloomPass.enabled = config.bloom;
   bloomPass.strength = p.bloomStrength || 0.45;
+  smaaPass.enabled = config.smaa;
 
   renderer.shadowMap.enabled = config.shadows;
   world.dynamic.shadowLights.forEach(l => {
@@ -125,10 +134,10 @@ function applyConfig() {
     }
   });
 
-  world.dynamic.puddles.forEach(m => { m.visible = config.puddles; });
+  world.dynamic.puddles.forEach(m => { m.visible = config.puddles && state.currentZone === 'street'; });
   world.dynamic.volumetricCones.forEach(c => { c.visible = config.volumetric; });
-  if (world.dynamic.rainGeo) {
-    world.dynamic.rainGeo.setDrawRange(0, p.rainCount);
+  if (world.dynamic.gpuRainGeo) {
+    world.dynamic.gpuRainGeo.instanceCount = p.rainCount;
   }
 
   document.getElementById('film-grain').style.display = config.grain ? 'block' : 'none';
@@ -150,6 +159,8 @@ function applyConfig() {
   document.getElementById('opt-res').value = config.resScale;
   document.getElementById('val-res').textContent = `${Math.round(config.resScale * 100)}%`;
   document.getElementById('opt-bloom').checked = config.bloom;
+  document.getElementById('opt-smaa').checked = config.smaa;
+  document.getElementById('opt-drs').checked = config.autoDrs;
   document.getElementById('opt-shadows').checked = config.shadows;
   document.getElementById('opt-puddles').checked = config.puddles;
   document.getElementById('opt-volumetric').checked = config.volumetric;
@@ -186,6 +197,7 @@ function selectPreset(name) {
   config.preset = name;
   config.resScale = p.resScale;
   config.bloom = p.bloom;
+  config.smaa = p.smaa;
   config.shadows = p.shadows;
   config.puddles = p.puddles;
   config.volumetric = p.volumetric;
@@ -855,6 +867,8 @@ document.querySelectorAll('#title-presets button, #pause-presets button').forEac
 
 document.getElementById('opt-res').addEventListener('input', e => { config.resScale = parseFloat(e.target.value); applyConfig(); });
 document.getElementById('opt-bloom').addEventListener('change', e => { config.bloom = e.target.checked; applyConfig(); });
+document.getElementById('opt-smaa').addEventListener('change', e => { config.smaa = e.target.checked; applyConfig(); });
+document.getElementById('opt-drs').addEventListener('change', e => { config.autoDrs = e.target.checked; applyConfig(); });
 document.getElementById('opt-shadows').addEventListener('change', e => { config.shadows = e.target.checked; applyConfig(); });
 document.getElementById('opt-puddles').addEventListener('change', e => { config.puddles = e.target.checked; applyConfig(); });
 document.getElementById('opt-volumetric').addEventListener('change', e => { config.volumetric = e.target.checked; applyConfig(); });
@@ -1085,24 +1099,55 @@ function animate(now) {
   lastTime = now;
   elapsed += dt;
 
-  // Live FPS Counter
+  // Live Performance Telemetry HUD + Adaptive Dynamic Resolution Scaling (Auto-DRS)
   fpsFrames++;
   fpsTimer += dt;
-  if (fpsTimer >= 0.5) {
-    elFps.textContent = `${Math.round(fpsFrames / fpsTimer)} FPS`;
+  if (fpsTimer >= 0.6) {
+    const fps = Math.round(fpsFrames / fpsTimer);
+    const ms = ((fpsTimer / fpsFrames) * 1000).toFixed(1);
+    const dc = renderer.info.render.calls;
+    elFps.textContent = `${fps} FPS · ${ms}ms · ${dc} DC · ${Math.round(activeDrsScale * 100)}%`;
+
+    if (config.autoDrs && state.mode === 'playing') {
+      if (fps < 48 && activeDrsScale > 0.55) {
+        activeDrsScale = Math.max(0.55, +(activeDrsScale - 0.08).toFixed(2));
+        applyConfig(true);
+      } else if (fps > 57 && activeDrsScale < config.resScale) {
+        activeDrsScale = Math.min(config.resScale, +(activeDrsScale + 0.05).toFixed(2));
+        applyConfig(true);
+      }
+    }
     fpsFrames = 0;
     fpsTimer = 0;
   }
 
-  // Animate 3D rain streaks
-  if (world.dynamic.rainGeo) {
-    const pos = world.dynamic.rainGeo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      let y = pos.getY(i) - dt * 13.5;
-      if (y < 0) y = 14;
-      pos.setY(i, y);
+  // 100% GPU-driven Rain Streaks, Animated Rain-Streaked Glass & Volumetric Street Steam (0% CPU vertex loop!)
+  if (world.dynamic.gpuRainMat) world.dynamic.gpuRainMat.uniforms.uTime.value = elapsed;
+  if (world.dynamic.rainGlassMat) world.dynamic.rainGlassMat.uniforms.uTime.value = elapsed;
+  if (world.dynamic.steamMat) world.dynamic.steamMat.uniforms.uTime.value = elapsed;
+
+  // Animate Overhead Concordance Transit Pod gliding across 4th Street skyway
+  if (world.dynamic.transitPod) {
+    world.dynamic.transitPod.position.x = ((elapsed * 4.5 + 16) % 36) - 18;
+  }
+
+  // Animate Ambient Umbrella Pedestrians strolling 4th Street
+  if (world.dynamic.pedestrians.length) {
+    for (const p of world.dynamic.pedestrians) {
+      p.z += p.dir * p.speed * dt;
+      if (p.dir > 0 && p.z > p.zEnd) p.z = p.zStart;
+      if (p.dir < 0 && p.z < p.zEnd) p.z = p.zStart;
+      p.group.position.z = p.z;
+      const swing = Math.sin(elapsed * 5.2) * 0.34;
+      p.limbs.legL.rotation.x = swing;
+      p.limbs.legR.rotation.x = -swing;
     }
-    pos.needsUpdate = true;
+  }
+
+  // Animate Zephyr Tower Floor 88 Holographic Concordance Core Globe
+  if (world.dynamic.zephyrCoreGlobe) {
+    world.dynamic.zephyrCoreGlobe.rotation.y = elapsed * 0.28;
+    world.dynamic.zephyrCoreGlobe.rotation.x = Math.sin(elapsed * 0.2) * 0.22;
   }
 
   if (world.dynamic.zephyrBeacon) {
@@ -1208,6 +1253,8 @@ function animate(now) {
       state.currentZone = zInfo.id;
       elZone.textContent = zInfo.label;
       sound.setEnvironment(zInfo.id);
+      // Zone-based Reflector culling: skip 4 planar mirror passes indoors!
+      world.dynamic.puddles.forEach(m => { m.visible = config.puddles && zInfo.id === 'street'; });
       if (zInfo.id === 'bookshop' && prev === 'street') {
         sound.playShopBell();
         if (!state.enteredBookshopOnce) {

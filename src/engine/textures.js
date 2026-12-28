@@ -1,9 +1,21 @@
 import * as THREE from 'three';
+import { synthesizeNormalAndRoughness } from './pbrGenerator.js';
 
 const loader = new THREE.TextureLoader();
 
-function loadPBR(url, repeatX = 1, repeatY = 1) {
-  const tex = loader.load(url);
+function loadPBR(url, repeatX = 1, repeatY = 1, normalStrength = 2.2, baseRough = 0.65, onMapsReady = null) {
+  const tex = loader.load(url, (loaded) => {
+    if (loaded.image && onMapsReady) {
+      try {
+        const { normalMap, roughnessMap } = synthesizeNormalAndRoughness(loaded.image, normalStrength, false, baseRough);
+        normalMap.repeat.set(repeatX, repeatY);
+        roughnessMap.repeat.set(repeatX, repeatY);
+        normalMap.anisotropy = 8;
+        roughnessMap.anisotropy = 8;
+        onMapsReady(normalMap, roughnessMap);
+      } catch (_) {}
+    }
+  });
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
@@ -29,19 +41,29 @@ function toTex(canvas, repeatX = 1, repeatY = 1, isSRGB = true) {
   return tex;
 }
 
+export function attachSynthesizedMaps(material, url, repeatX, repeatY, normalStrength = 2.2, baseRough = 0.65, keepExistingRoughness = false) {
+  material.map = loadPBR(url, repeatX, repeatY, normalStrength, baseRough, (normalMap, roughnessMap) => {
+    material.normalMap = normalMap;
+    material.normalScale = new THREE.Vector2(0.85, 0.85);
+    if (!keepExistingRoughness) {
+      material.roughnessMap = roughnessMap;
+    }
+    material.needsUpdate = true;
+  });
+  return material;
+}
+
 export function createArchitecturalConcrete(repeatX = 2, repeatY = 2) {
-  const map = loadPBR('./textures/concrete.jpg', repeatX, repeatY);
-  return { map, bumpMap: map, bumpScale: 0.018, roughness: 0.72, metalness: 0.06 };
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0.06 });
+  return attachSynthesizedMaps(mat, './textures/concrete.jpg', repeatX, repeatY, 2.4, 0.72);
 }
 
 export function createWalnutPanel(repeatX = 2, repeatY = 2) {
-  const map = loadPBR('./textures/walnut.jpg', repeatX, repeatY);
-  return { map, bumpMap: map, bumpScale: 0.015, roughness: 0.42, metalness: 0.08 };
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.48, metalness: 0.08 });
+  return attachSynthesizedMaps(mat, './textures/walnut.jpg', repeatX, repeatY, 2.2, 0.44);
 }
 
 export function createWetAsphalt(repeatX = 3, repeatY = 9) {
-  const map = loadPBR('./textures/asphalt.jpg', repeatX, repeatY);
-  // Procedural specular puddle roughness mask
   const rough = makeCanvas(512, 512);
   const rctx = rough.getContext('2d');
   rctx.fillStyle = '#9c9c9c';
@@ -52,42 +74,39 @@ export function createWetAsphalt(repeatX = 3, repeatY = 9) {
     const rx = 32 + Math.random() * 90;
     const ry = 24 + Math.random() * 75;
     const g = rctx.createRadialGradient(x, y, 4, x, y, Math.max(rx, ry));
-    g.addColorStop(0, 'rgba(12,12,12,0.96)');
-    g.addColorStop(0.65, 'rgba(34,34,34,0.75)');
+    g.addColorStop(0, 'rgba(10,10,10,0.96)');
+    g.addColorStop(0.65, 'rgba(32,32,32,0.75)');
     g.addColorStop(1, 'rgba(156,156,156,0)');
     rctx.fillStyle = g;
     rctx.beginPath();
     rctx.ellipse(x, y, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2);
     rctx.fill();
   }
-  return {
-    map,
+  const mat = new THREE.MeshPhysicalMaterial({
     roughnessMap: toTex(rough, repeatX, repeatY, false),
-    bumpMap: map,
-    bumpScale: 0.025,
-    roughness: 0.48,
-    metalness: 0.28,
-    clearcoat: 0.65,
-    clearcoatRoughness: 0.14
-  };
+    roughness: 0.46,
+    metalness: 0.3,
+    clearcoat: 0.72,
+    clearcoatRoughness: 0.12
+  });
+  return attachSynthesizedMaps(mat, './textures/asphalt.jpg', repeatX, repeatY, 3.0, 0.45, true);
 }
 
 export function createBookshopWood(repeatX = 3, repeatY = 4) {
-  const map = loadPBR('./textures/oakfloor.jpg', repeatX, repeatY);
-  return { map, bumpMap: map, bumpScale: 0.02, roughness: 0.54, metalness: 0.05 };
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.56, metalness: 0.05 });
+  return attachSynthesizedMaps(mat, './textures/oakfloor.jpg', repeatX, repeatY, 2.5, 0.52);
 }
 
 export function createBookshelfTexture(repeatX = 2, repeatY = 1) {
-  const map = loadPBR('./textures/bookshelf.jpg', repeatX, repeatY);
-  return { map, bumpMap: map, bumpScale: 0.032, roughness: 0.72, metalness: 0.04 };
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.74, metalness: 0.04 });
+  return attachSynthesizedMaps(mat, './textures/bookshelf.jpg', repeatX, repeatY, 3.2, 0.68);
 }
 
 export function createBrutalistFacade(repeatX = 3, repeatY = 2) {
-  const map = loadPBR('./textures/facade.jpg', repeatX, repeatY);
-  return { map, bumpMap: map, bumpScale: 0.028, roughness: 0.78, metalness: 0.1 };
+  const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#7a848c'), roughness: 0.78, metalness: 0.1 });
+  return attachSynthesizedMaps(mat, './textures/facade.jpg', repeatX, repeatY, 2.8, 0.76);
 }
 
-// Impossible analog chalkboard sign outside Bainbridge Books
 export function createChalkboardTexture() {
   const c = makeCanvas(512, 640);
   const ctx = c.getContext('2d');
@@ -110,10 +129,7 @@ export function createChalkboardTexture() {
 
   ctx.strokeStyle = 'rgba(235, 232, 220, 0.45)';
   ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(85, 132);
-  ctx.lineTo(427, 132);
-  ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(85, 132); ctx.lineTo(427, 132); ctx.stroke();
 
   ctx.font = 'italic 30px Georgia, serif';
   ctx.fillText('THE CAGE', 256, 220);
@@ -130,7 +146,6 @@ export function createChalkboardTexture() {
   return toTex(c, 1, 1, true);
 }
 
-// Sterile Gattaca-style CD Sync-Kiosk / Digital Debutante screen
 export function createKioskScreenTexture() {
   const c = makeCanvas(512, 768);
   const ctx = c.getContext('2d');
@@ -175,13 +190,11 @@ export function createKioskScreenTexture() {
   return toTex(c, 1, 1, true);
 }
 
-// Rain-streaked procedural night environment map for realistic wet/metal PBR reflections
 export function createNightCityEnvMap(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
   envScene.background = new THREE.Color('#0c141d');
 
-  // Subtle amber street reflection bands + cool sky dome
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(20, 16, 12),
     new THREE.MeshBasicMaterial({ color: '#1b2b3b', side: THREE.BackSide })
