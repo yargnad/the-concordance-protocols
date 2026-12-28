@@ -8,9 +8,19 @@ import {
   createBookshelfTexture,
   createBrutalistFacade,
   createChalkboardTexture,
-  createKioskScreenTexture
+  createKioskScreenTexture,
+  createBainbridgeSignTexture,
+  createNoodleSignTexture,
+  createDebutantePosterTexture,
+  createUnitPlateTexture
 } from './textures.js';
-import { createGPURainMaterial, createRainGlassMaterial, createSteamMaterial } from './shaders.js';
+import {
+  createGPURainMaterial,
+  createRainGlassMaterial,
+  createSteamMaterial,
+  createStormSkyMaterial,
+  createDustMotesMaterial
+} from './shaders.js';
 
 export function buildWorld(scene) {
   const colliders = [];
@@ -25,6 +35,9 @@ export function buildWorld(scene) {
     gpuRainGeo: null,
     rainGlassMat: null,
     steamMat: null,
+    skyMat: null,
+    dustMat: null,
+    zephyrRedBeacons: [],
     transitPod: null,
     pedestrians: [],
     zephyrCoreGlobe: null,
@@ -100,50 +113,85 @@ export function buildWorld(scene) {
     interactables.push(def);
   }
 
-  function createCharacter(x, z, coatColor, accentColor, rotY = 0) {
+  function createCharacter(x, z, coatColor, accentColor, rotY = 0, style = 'default') {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = rotY;
 
-    const coatMat = new THREE.MeshStandardMaterial({ color: coatColor, roughness: 0.65, metalness: 0.1 });
-    const skinMat = new THREE.MeshStandardMaterial({ color: '#c8a790', roughness: 0.62 });
-    const accMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.48 });
+    const coatMat = new THREE.MeshStandardMaterial({ color: coatColor, roughness: 0.62, metalness: 0.12 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: '#c8a790', roughness: 0.58 });
+    const accMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.45 });
+    const bootMat = new THREE.MeshStandardMaterial({ color: '#14171b', roughness: 0.38, metalness: 0.25 });
 
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.26, 0.92, 14), coatMat);
-    torso.position.y = 1.02; torso.castShadow = true; g.add(torso);
-    const shoulders = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.22), coatMat);
+    // Tailored trench-coat torso + flared lower hem + belt
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.275, 0.94, 16), coatMat);
+    torso.position.y = 1.01; torso.castShadow = true; g.add(torso);
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.22, 0.065, 16), bootMat);
+    belt.position.y = 1.06; g.add(belt);
+    const shoulders = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 0.23), coatMat);
     shoulders.position.y = 1.42; shoulders.castShadow = true; g.add(shoulders);
+    // Subtle lapel V-front
+    const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.06), accMat);
+    lapel.position.set(0, 1.32, 0.13); g.add(lapel);
 
-    const legGeo = new THREE.CylinderGeometry(0.075, 0.065, 0.72, 10);
-    const legL = new THREE.Mesh(legGeo, darkMetalMat); legL.position.set(-0.1, 0.36, 0); legL.castShadow = true;
+    // Legs & boots
+    const legGeo = new THREE.CylinderGeometry(0.072, 0.058, 0.68, 10);
+    const legL = new THREE.Mesh(legGeo, darkMetalMat); legL.position.set(-0.1, 0.38, 0); legL.castShadow = true;
+    const bootL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.2), bootMat); bootL.position.set(0, -0.33, 0.04); legL.add(bootL);
     const legR = legL.clone(); legR.position.x = 0.1; g.add(legL, legR);
 
-    const armGeo = new THREE.CylinderGeometry(0.055, 0.048, 0.62, 10);
-    const armL = new THREE.Mesh(armGeo, coatMat); armL.position.set(-0.27, 1.1, 0); armL.castShadow = true;
+    // Tapered arms & hands
+    const armGeo = new THREE.CylinderGeometry(0.056, 0.044, 0.58, 10);
+    const armL = new THREE.Mesh(armGeo, coatMat); armL.position.set(-0.27, 1.12, 0); armL.castShadow = true;
+    const handL = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), style === 'harmonizer' ? bootMat : skinMat);
+    handL.position.y = -0.31; armL.add(handL);
     const armR = armL.clone(); armR.position.x = 0.27; g.add(armL, armR);
 
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.045, 8, 16), accMat);
+    // Turned-up collar & neck
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.042, 8, 16), accMat);
     collar.rotation.x = Math.PI / 2; collar.position.y = 1.49; g.add(collar);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.12, 10), skinMat);
+    neck.position.y = 1.54; g.add(neck);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 16), skinMat);
-    head.position.y = 1.66; head.castShadow = true; g.add(head);
+    // Head & distinct hair/glasses silhouette
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.132, 16, 16), style === 'harmonizer' ? bootMat : skinMat);
+    head.scale.set(0.94, 1.06, 0.98);
+    head.position.y = 1.67; head.castShadow = true; g.add(head);
 
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.142, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), accMat);
-    hair.position.y = 1.68; g.add(hair);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.138, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), accMat);
+    hair.position.y = 1.69; g.add(hair);
+
+    if (style === 'clara') {
+      const backHair = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.145, 0.26, 12), accMat);
+      backHair.position.set(0, 1.57, -0.04); g.add(backHair);
+    } else if (style === 'elena') {
+      const bun = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), accMat);
+      bun.position.set(0, 1.67, -0.14); g.add(bun);
+    } else if (style === 'miles') {
+      const specMat = new THREE.MeshStandardMaterial({ color: '#d4b278', metalness: 0.9, roughness: 0.2 });
+      const rimL = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.004, 6, 12), specMat); rimL.position.set(-0.042, 1.67, 0.128);
+      const rimR = rimL.clone(); rimR.position.x = 0.042;
+      g.add(rimL, rimR);
+    }
 
     scene.add(g);
     return { group: g, limbs: { legL, legR, armL, armR } };
   }
 
   // Jonas 3rd-person playable avatar
-  const jonas = createCharacter(0.4, 1.8, '#232930', '#3d2e24', Math.PI);
+  const jonas = createCharacter(0.4, 1.8, '#232930', '#3d2e24', Math.PI, 'jonas');
   jonas.group.visible = false;
   dynamic.jonasAvatar = jonas.group;
   dynamic.jonasLimbs = jonas.limbs;
 
   // =========================================================================
-  // GLOBAL LIGHTING & SKYLINE (ZEPHYR TOWER)
+  // PROCEDURAL GLSL STORMY NIGHT SKY DOME + GLOBAL LIGHTING & ZEPHYR TOWER
   // =========================================================================
+  const skyMat = new THREE.ShaderMaterial(createStormSkyMaterial());
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(120, 28, 18), skyMat);
+  scene.add(skyDome);
+  dynamic.skyMat = skyMat;
+
   const ambient = new THREE.AmbientLight('#4e647a', 0.9);
   const hemi = new THREE.HemisphereLight('#8cb0cc', '#222830', 0.9);
   scene.add(ambient, hemi);
@@ -168,7 +216,7 @@ export function buildWorld(scene) {
     addBox(bw, bh, bd, bx, by, bz, facadeMat, false, false, false);
   }
 
-  // ZEPHYR TOWER MONOLITH
+  // ZEPHYR TOWER MONOLITH (with architectural buttresses & red aviation warning beacons!)
   const zephyrGroup = new THREE.Group();
   zephyrGroup.position.set(-1.5, 0, -44);
   const zephyrMat = new THREE.MeshStandardMaterial({
@@ -177,9 +225,17 @@ export function buildWorld(scene) {
   const zBase = new THREE.Mesh(new THREE.BoxGeometry(16, 22, 12), zephyrMat); zBase.position.y = 11;
   const zMid = new THREE.Mesh(new THREE.BoxGeometry(12, 34, 10), zephyrMat); zMid.position.y = 36;
   const zCrown = new THREE.Mesh(new THREE.BoxGeometry(8.5, 14, 8), zephyrMat); zCrown.position.y = 58;
+  // Architectural side buttresses
+  const zButL = new THREE.Mesh(new THREE.BoxGeometry(2.2, 48, 11.4), zephyrMat); zButL.position.set(-6.4, 24, 0);
+  const zButR = zButL.clone(); zButR.position.x = 6.4;
   const zSlit = new THREE.Mesh(new THREE.BoxGeometry(1.1, 52, 10.4), new THREE.MeshBasicMaterial({ color: '#f2f9ff', fog: false }));
   zSlit.position.y = 34;
-  zephyrGroup.add(zBase, zMid, zCrown, zSlit);
+  // Two subtle pulsing red aviation beacons atop the crown
+  const redMat = new THREE.MeshBasicMaterial({ color: '#ff3b2f', fog: false });
+  const rBeac1 = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), redMat); rBeac1.position.set(-3.8, 65.5, 3.6);
+  const rBeac2 = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), redMat.clone()); rBeac2.position.set(3.8, 65.5, 3.6);
+  dynamic.zephyrRedBeacons.push(rBeac1, rBeac2);
+  zephyrGroup.add(zBase, zMid, zCrown, zButL, zButR, zSlit, rBeac1, rBeac2);
   scene.add(zephyrGroup);
 
   const zephyrGlow = new THREE.PointLight('#b8d8ee', 34, 120, 1.1);
@@ -229,6 +285,21 @@ export function buildWorld(scene) {
     type: 'flavor',
     flavorText: 'Cold drizzle beads against the glass. Across the dark rooftops, Zephyr Tower stands white and spotless in the low cloud.'
   });
+
+  // Architectural ceiling beams, brushed-steel baseboards & Blade Runner Venetian blind slats
+  addBox(12, 0.22, 0.28, 0, 3.42, -3.5, concreteMat, false);
+  addBox(12, 0.22, 0.28, 0, 3.42, 0.8, concreteMat, false);
+  addBox(0.06, 0.14, 10, -5.82, 0.07, -1, steelMat, false);
+  addBox(0.06, 0.14, 10, 5.82, 0.07, -1, steelMat, false);
+  addBox(7.7, 0.08, 0.42, 0, 0.77, -5.82, steelMat, false); // Deep window sill
+  for (let i = 0; i < 6; i++) {
+    addBox(7.5, 0.025, 0.08, 0, 2.98 - i * 0.075, -5.82, darkMetalMat, false); // Venetian blind header slats
+  }
+  // Low mid-century leather sofa facing the coffee table
+  addBox(2.4, 0.36, 0.92, -0.3, 0.18, -0.55, leatherMat, true, true);
+  addBox(2.4, 0.48, 0.2, -0.3, 0.56, -0.18, leatherMat, false, true);
+  addBox(0.2, 0.46, 0.92, -1.42, 0.41, -0.55, leatherMat, false);
+  addBox(0.2, 0.46, 0.92, 0.82, 0.41, -0.55, leatherMat, false);
 
   // South wall with doorway
   addBox(4.9, 3.6, 0.3, -3.55, 1.8, 4, concreteMat, true);
@@ -424,8 +495,9 @@ export function buildWorld(scene) {
   addBox(4.7, 3.6, 0.35, 3.65, 1.8, 14, darkConcreteMat, true);
   addBox(2.6, 1.0, 0.35, 0, 3.1, 14, darkConcreteMat, false);
 
-  // Unit 3A Occupied Door
+  // Unit 3A Occupied Door + Number Plate
   const door3a = addBox(0.14, 2.35, 1.15, -5.82, 1.18, 8, steelMat, false).mesh;
+  addBox(0.04, 0.16, 0.32, -5.8, 1.85, 8.82, new THREE.MeshStandardMaterial({ map: createUnitPlateTexture('3A'), roughness: 0.35 }), false);
   registerInteractable({
     id: 'unit_3a',
     label: 'Unit 3A Door',
@@ -609,9 +681,10 @@ export function buildWorld(scene) {
   // CLOSED "SYNTH-BROTH NOODLE COUNTER" (West Sidewalk, z = 33.5)
   // =========================================================================
   addBox(2.0, 0.14, 4.2, -9.8, 2.95, 33.5, darkMetalMat, false);
-  const noodleGlow = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 3.6), new THREE.MeshBasicMaterial({ color: '#ffae52' }));
-  noodleGlow.position.set(-8.85, 2.86, 33.5);
-  scene.add(noodleGlow);
+  const noodleSignTex = createNoodleSignTexture();
+  const noodleSign = addBox(0.1, 0.62, 3.6, -8.82, 2.98, 33.5, new THREE.MeshStandardMaterial({
+    map: noodleSignTex, emissive: '#ff9e42', emissiveMap: noodleSignTex, emissiveIntensity: 0.78, roughness: 0.3
+  }), false).mesh;
   const noodleLight = new THREE.PointLight('#ff9e42', 8.5, 10, 1.5);
   noodleLight.position.set(-8.4, 2.4, 33.5);
   scene.add(noodleLight);
@@ -692,9 +765,10 @@ export function buildWorld(scene) {
     artifactId: 'trash_receipt'
   });
 
-  // Weathered Digital Debutante Street Poster (East facade)
+  // Weathered Digital Debutante Street Poster (East facade) with crisp Gattaca graphic
+  const debTex = createDebutantePosterTexture();
   const posterMesh = addBox(0.08, 1.7, 1.25, 10.9, 1.85, 29.0, new THREE.MeshStandardMaterial({
-    color: '#c9d7e0', emissive: '#4d6575', emissiveIntensity: 0.45, roughness: 0.35
+    map: debTex, emissive: '#6e8ea3', emissiveMap: debTex, emissiveIntensity: 0.45, roughness: 0.3
   }), false).mesh;
   registerInteractable({
     id: 'debutante_poster',
@@ -706,6 +780,27 @@ export function buildWorld(scene) {
     type: 'artifact',
     artifactId: 'debutante_poster'
   });
+
+  // Overhead Blade Runner curved power cables spanning across 4th Street
+  const wireMat = new THREE.MeshBasicMaterial({ color: '#14181e' });
+  for (const wz of [20, 32, 46]) {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-10.6, 6.2, wz),
+      new THREE.Vector3(0, 5.25, wz + 0.4),
+      new THREE.Vector3(10.8, 6.4, wz)
+    ]);
+    const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.024, 5, false), wireMat);
+    scene.add(wire);
+  }
+  // Sidewalk curb bollards with warm amber reflector caps
+  const bollardAmber = new THREE.MeshBasicMaterial({ color: '#f0b86e' });
+  for (const [bx, bz] of [[-6.1, 16.5], [6.1, 16.5], [-6.1, 26], [6.1, 26], [-6.1, 37.5], [6.1, 37.5]]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.78, 8), darkMetalMat);
+    post.position.set(bx, 0.39, bz);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.06, 8), bollardAmber);
+    cap.position.set(bx, 0.72, bz);
+    scene.add(post, cap);
+  }
 
   // Warm Sodium-Vapor Streetlamps
   const coneMat = new THREE.MeshBasicMaterial({ color: '#ffbe70', transparent: true, opacity: 0.085, depthWrite: false, side: THREE.DoubleSide });
@@ -764,7 +859,7 @@ export function buildWorld(scene) {
   // Elena V. under Overpass Alcove
   addBox(3.4, 0.22, 4.6, 9.2, 3.2, 34, steelMat, false);
   const alcoveLight = new THREE.PointLight('#e2eff7', 11, 12, 1.4); alcoveLight.position.set(8.8, 2.9, 34); scene.add(alcoveLight);
-  const elena = createCharacter(9.1, 34, '#d2dae0', '#262b30', -Math.PI / 2);
+  const elena = createCharacter(9.1, 34, '#d2dae0', '#262b30', -Math.PI / 2, 'elena');
   dynamic.elenaMesh = elena.group;
   registerInteractable({
     id: 'elena_npc',
@@ -778,7 +873,7 @@ export function buildWorld(scene) {
   });
 
   // Patrolling 3B-Model Harmonizer
-  const harm = createCharacter(0, 29, '#191d22', '#8fa8b8', 0);
+  const harm = createCharacter(0, 29, '#191d22', '#8fa8b8', 0, 'harmonizer');
   const visor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.045, 0.14), new THREE.MeshBasicMaterial({ color: '#b8ebff' }));
   visor.position.set(0, 1.67, 0.11); harm.group.add(visor);
   const scanCone = new THREE.Mesh(
@@ -797,6 +892,11 @@ export function buildWorld(scene) {
   // ZONE 4: BAINBRIDGE BOOKS (x: -21..-11, z: 38..50)
   // =========================================================================
   addBox(1.8, 0.16, 11.6, -10.1, 3.45, 44, darkMetalMat, false);
+  // Warm amber weathered storefront fascia signboard ("BAINBRIDGE BOOKS")
+  const bbSignTex = createBainbridgeSignTexture();
+  addBox(0.14, 0.85, 4.6, -9.22, 3.82, 44.0, new THREE.MeshStandardMaterial({
+    map: bbSignTex, emissive: '#e6b268', emissiveMap: bbSignTex, emissiveIntensity: 0.72, roughness: 0.35
+  }), false);
 
   const chalkTex = createChalkboardTexture();
   const chalkMat = new THREE.MeshStandardMaterial({ map: chalkTex, roughness: 0.82 });
@@ -904,13 +1004,31 @@ export function buildWorld(scene) {
   registerInteractable({ id: 'ego_tunnel', label: 'Misplaced Cloth-Bound Book', sublabel: '[E] Pull From Stack', mesh: egoBook, pos: new THREE.Vector3(-19.5, 1.15, 48.1), radius: 2.3, type: 'ego_tunnel' });
 
   addBox(1.1, 1.0, 3.0, -13.4, 0.5, 40.8, walnutMat, true, true);
-  const miles = createCharacter(-14.4, 40.8, '#4f4134', '#261e18', Math.PI / 2);
+  const miles = createCharacter(-14.4, 40.8, '#4f4134', '#8e8d88', Math.PI / 2, 'miles');
   dynamic.milesMesh = miles.group;
   registerInteractable({ id: 'miles_npc', label: 'Shopkeeper', sublabel: '[E] Speak', mesh: miles.group, pos: new THREE.Vector3(-13.8, 1.35, 40.8), radius: 3.0, type: 'dialogue', dialogueId: 'miles' });
 
-  const clara = createCharacter(-18.6, 47.0, '#32424d', '#5c3929', Math.PI * 0.35);
+  const clara = createCharacter(-18.6, 47.0, '#32424d', '#3b241a', Math.PI * 0.35, 'clara');
   dynamic.claraMesh = clara.group;
   registerInteractable({ id: 'clara_npc', label: 'Night Clerk', sublabel: '[E] Speak', mesh: clara.group, pos: new THREE.Vector3(-18.6, 1.35, 47.0), radius: 2.8, type: 'dialogue', dialogueId: 'clara' });
+
+  // 100% GPU-Driven Floating Golden Dust Motes in Jonas's Apartment & Bainbridge Books (1 draw call!)
+  const dustCount = 260;
+  const dustPos = new Float32Array(dustCount * 3);
+  const dustPhase = new Float32Array(dustCount);
+  for (let i = 0; i < dustCount; i++) {
+    const inShop = i >= 100;
+    dustPos[i * 3]     = inShop ? (-20.2 + Math.random() * 8.6) : (-5.2 + Math.random() * 10.4);
+    dustPos[i * 3 + 1] = 0.4 + Math.random() * 2.8;
+    dustPos[i * 3 + 2] = inShop ? (31.8 + Math.random() * 17.2) : (-5.2 + Math.random() * 8.4);
+    dustPhase[i] = Math.random();
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+  dustGeo.setAttribute('aPhase', new THREE.BufferAttribute(dustPhase, 1));
+  const dustMat = new THREE.ShaderMaterial(createDustMotesMaterial());
+  scene.add(new THREE.Points(dustGeo, dustMat));
+  dynamic.dustMat = dustMat;
 
   // =========================================================================
   // ZONE 5 (ACT II — MARCUS THORNE): ZEPHYR TOWER FLOOR 88 (x: 64..78, z: -8..8)

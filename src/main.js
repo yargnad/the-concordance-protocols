@@ -1144,10 +1144,19 @@ function animate(now) {
     fpsTimer = 0;
   }
 
-  // 100% GPU-driven Rain Streaks, Animated Rain-Streaked Glass & Volumetric Street Steam (0% CPU vertex loop!)
+  // 100% GPU-driven Rain Streaks, Animated Rain-Streaked Glass, Volumetric Street Steam, Storm Sky Dome & Dust Motes
   if (world.dynamic.gpuRainMat) world.dynamic.gpuRainMat.uniforms.uTime.value = elapsed;
   if (world.dynamic.rainGlassMat) world.dynamic.rainGlassMat.uniforms.uTime.value = elapsed;
   if (world.dynamic.steamMat) world.dynamic.steamMat.uniforms.uTime.value = elapsed;
+  if (world.dynamic.dustMat) world.dynamic.dustMat.uniforms.uTime.value = elapsed;
+  if (world.dynamic.skyMat) {
+    world.dynamic.skyMat.uniforms.uTime.value = elapsed;
+    const stormPhase = elapsed % 19.5;
+    let flash = 0;
+    if (stormPhase > 18.9 && stormPhase < 19.04) flash = 0.85;
+    else if (stormPhase > 19.12 && stormPhase < 19.22) flash = 0.45;
+    world.dynamic.skyMat.uniforms.uLightning.value = flash;
+  }
 
   // Animate Overhead Concordance Transit Pod gliding across 4th Street skyway
   if (world.dynamic.transitPod) {
@@ -1175,6 +1184,14 @@ function animate(now) {
 
   if (world.dynamic.zephyrBeacon) {
     world.dynamic.zephyrBeacon.intensity = 32 + Math.sin(elapsed * 0.9) * 5;
+  }
+  if (world.dynamic.zephyrRedBeacons && world.dynamic.zephyrRedBeacons.length) {
+    const pulse = Math.sin(elapsed * 2.8) > 0.35 ? 1.0 : 0.22;
+    const s = 0.88 + pulse * 0.26;
+    for (const rb of world.dynamic.zephyrRedBeacons) {
+      rb.scale.setScalar(s);
+      if (rb.material) rb.material.opacity = pulse;
+    }
   }
 
   // City Brownout Cycle (every 32s, dips for 9s)

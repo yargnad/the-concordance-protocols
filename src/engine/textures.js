@@ -220,3 +220,91 @@ export function createNightCityEnvMap(renderer) {
   pmrem.dispose();
   return rt.texture;
 }
+
+// Warm weathered amber storefront fascia sign for Bainbridge Books
+export function createBainbridgeSignTexture() {
+  const c = makeCanvas(512, 128);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#17110c';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = 'rgba(235,186,118,0.55)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(10, 10, 492, 108);
+  ctx.fillStyle = '#f5cb8c';
+  ctx.textAlign = 'center';
+  ctx.font = '600 40px Georgia, serif';
+  ctx.fillText('BAINBRIDGE BOOKS', 256, 72);
+  ctx.fillStyle = 'rgba(220,196,158,0.75)';
+  ctx.font = '14px monospace';
+  ctx.fillText('EST. 2049 · RARE & ANALOG VOLUMES', 256, 102);
+  return toTex(c, 1, 1, true);
+}
+
+// Warm Blade Runner neon-amber sign for closed Synth-Broth Noodle Counter
+export function createNoodleSignTexture() {
+  const c = makeCanvas(512, 128);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#141110';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = 'rgba(255,168,78,0.6)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(8, 8, 496, 112);
+  ctx.fillStyle = '#ffb55e';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 36px system-ui, sans-serif';
+  ctx.fillText('SYNTH-BROTH · NOODLES', 256, 68);
+  ctx.fillStyle = '#d9784a';
+  ctx.font = '15px monospace';
+  ctx.fillText('CLOSED · RE-OPENS 06:00 // DISTRICT 04', 256, 100);
+  return toTex(c, 1, 1, true);
+}
+
+// Sleek Gattaca-style Digital Debutante Gala street poster
+export function createDebutantePosterTexture() {
+  const c = makeCanvas(384, 512);
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, '#d9e5ec');
+  g.addColorStop(1, '#7c94a3');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 384, 512);
+
+  // Minimalist Ascendant silhouette circle
+  ctx.fillStyle = '#1e2c36';
+  ctx.beginPath(); ctx.arc(192, 195, 76, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#eaf3f8';
+  ctx.beginPath(); ctx.arc(192, 175, 24, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(192, 248, 46, Math.PI, 0); ctx.fill();
+
+  ctx.fillStyle = '#122029';
+  ctx.textAlign = 'center';
+  ctx.font = '600 18px monospace';
+  ctx.fillText('CHANNEL 01 TONIGHT', 192, 54);
+  ctx.font = '700 28px system-ui, sans-serif';
+  ctx.fillText('DIGITAL DEBUTANTE', 192, 330);
+  ctx.font = '400 16px system-ui, sans-serif';
+  ctx.fillText('96.4% SYNC · ZERO FRICTION', 192, 366);
+  ctx.fillText('"JUICE YOUR BASELINE"', 192, 396);
+
+  // Scratched graffiti in lower corner
+  ctx.fillStyle = 'rgba(20,24,28,0.65)';
+  ctx.font = 'italic 16px Georgia, serif';
+  ctx.fillText('WHO WATCHES?', 285, 486);
+  return toTex(c, 1, 1, true);
+}
+
+// Brushed steel apartment door number plate
+export function createUnitPlateTexture(unitLabel) {
+  const c = makeCanvas(128, 64);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#252b30';
+  ctx.fillRect(0, 0, 128, 64);
+  ctx.strokeStyle = '#9aa6b0';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, 120, 56);
+  ctx.fillStyle = '#e6eef5';
+  ctx.textAlign = 'center';
+  ctx.font = '600 32px monospace';
+  ctx.fillText(unitLabel, 64, 44);
+  return toTex(c, 1, 1, true);
+}
