@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%230a0d11'/><rect x='6' y='6' width='20' height='20' fill='none' stroke='%23f0b86e' stroke-width='2'/></svg>" />
   <title>The Concordance Protocols — Episode I: Baseline 88.9%</title>
-  <script type="module" crossorigin src="./assets/index-D5j0i7s7.js"></script>
+  <script type="module" crossorigin src="./assets/index-C71V0_7h.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-BQwBaPqA.css">
 </head>
 <body>
@@ -80,11 +80,7 @@
         <div class="zone-tag" id="hud-zone">JONAS'S APARTMENT · 3F</div>
         <div class="fps-tag hidden" id="hud-fps">60 FPS</div>
       </div>
-      <div class="objective-box">
-        <div class="obj-label">CURRENT THREAD</div>
-        <div class="obj-text" id="hud-objective">Leave for your 20:30 date with Elena in the Old District.</div>
-      </div>
-      <div id="brownout-banner" class="brownout-banner hidden">⚡ MUNICIPAL VOLTAGE DROP — DIAGNOSTIC PORTS UNENCRYPTED</div>
+      <div id="brownout-banner" class="brownout-banner hidden">⚡ MUNICIPAL VOLTAGE DROP</div>
     </div>
 
     <div class="hud-top-right">
@@ -172,6 +168,9 @@
         <button id="btn-close-ledger" class="ghost-btn">CLOSE [L / ESC]</button>
       </div>
       <div class="ledger-quests" id="ledger-quests"></div>
+      <div class="modal-eyebrow" style="margin-top:8px">CARRIED ITEMS (INVENTORY)</div>
+      <div class="ledger-quests" id="ledger-inventory"></div>
+      <div class="modal-eyebrow" style="margin-top:8px">RECOVERED NOTES &amp; OBSERVATIONS</div>
       <div class="ledger-list" id="ledger-list"></div>
     </div>
   </div>
@@ -190,7 +189,8 @@
       <div class="settings-tabs">
         <button class="tab-btn active" data-tab="graphics">GRAPHICS</button>
         <button class="tab-btn" data-tab="controls">CAMERA &amp; CONTROLS</button>
-        <button class="tab-btn" data-tab="audio">AUDIO &amp; SOUNDTRACK</button>
+        <button class="tab-btn" data-tab="audio">AUDIO &amp; OST</button>
+        <button class="tab-btn" data-tab="chapters">CHAPTERS &amp; SAVE</button>
       </div>
 
       <!-- TAB 1: GRAPHICS -->
@@ -308,6 +308,16 @@
             <button id="btn-ost-reset" class="ghost-btn">RESET SYNTH</button>
           </div>
         </div>
+      </div>
+
+      <!-- TAB 4: CHAPTERS & SAVE -->
+      <div class="tab-pane" id="tab-chapters">
+        <div class="setting-row">
+          <label>Auto-Save Status <span id="save-status">ACTIVE</span></label>
+          <button id="btn-reset-save" class="ghost-btn">NEW GAME / WIPE SAVE</button>
+        </div>
+        <div class="modal-eyebrow" style="margin-top:6px">CHAPTER SELECT / DEV JUMP</div>
+        <div id="chapter-jump-list" class="dlg-choices"></div>
       </div>
     </div>
   </div>

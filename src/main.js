@@ -204,10 +204,16 @@ window.addEventListener('resize', () => {
 const state = {
   mode: 'title',
   previousModeBeforeSettings: 'title',
+  chapter: 'act1_night1',
+  iteration: 1,
   sync: 88.9,
   architectEye: false,
+  shroudActive: false,
   drankWine: false,
+  lampOn: true,
+  breakerOn: true,
   flags: {},
+  inventory: [],
   collectedArtifacts: new Set(),
   currentZone: 'apartment',
   enteredBookshopOnce: false,
@@ -225,6 +231,52 @@ const state = {
   lastSpokenProfile: 'chorus'
 };
 
+function saveGame() {
+  try {
+    const payload = {
+      chapter: state.chapter,
+      iteration: state.iteration,
+      sync: state.sync,
+      drankWine: state.drankWine,
+      flags: state.flags,
+      inventory: state.inventory,
+      collectedArtifacts: Array.from(state.collectedArtifacts),
+      pos: [state.playerPos.x, state.playerPos.y, state.playerPos.z],
+      yaw: state.yaw
+    };
+    localStorage.setItem('concordance_save_v2', JSON.stringify(payload));
+  } catch (_) {}
+}
+
+function loadGame() {
+  try {
+    const raw = localStorage.getItem('concordance_save_v2');
+    if (!raw) return false;
+    const p = JSON.parse(raw);
+    state.chapter = p.chapter || 'act1_night1';
+    state.iteration = p.iteration || 1;
+    state.sync = typeof p.sync === 'number' ? p.sync : 88.9;
+    state.drankWine = !!p.drankWine;
+    state.flags = p.flags || {};
+    state.inventory = Array.isArray(p.inventory) ? p.inventory : [];
+    state.collectedArtifacts = new Set(p.collectedArtifacts || []);
+    if (Array.isArray(p.pos) && p.pos.length === 3) {
+      state.playerPos.set(p.pos[0], p.pos[1], p.pos[2]);
+    }
+    if (typeof p.yaw === 'number') state.yaw = p.yaw;
+    if (state.flags.unit2b_open && world.dynamic.unit2bDoor) {
+      world.dynamic.unit2bDoor.position.z += 1.75;
+      world.dynamic.unit2bSeal.visible = false;
+      const idx = world.colliders.indexOf(world.dynamic.unit2bCollider);
+      if (idx !== -1) world.colliders.splice(idx, 1);
+    }
+    if (state.drankWine && world.dynamic.wineGlassMesh) world.dynamic.wineGlassMesh.visible = false;
+    if (state.flags.has_ego_tunnel && world.dynamic.egoTunnelMesh) world.dynamic.egoTunnelMesh.visible = false;
+    return true;
+  } catch (_) { return false; }
+}
+loadGame();
+
 // ============================================================================
 // DOM REFS
 // ============================================================================
@@ -232,7 +284,6 @@ const elTitle = document.getElementById('title-screen');
 const elTriptych = document.getElementById('triptych-overlay');
 const elHud = document.getElementById('hud');
 const elZone = document.getElementById('hud-zone');
-const elObj = document.getElementById('hud-objective');
 const elSync = document.getElementById('hud-sync');
 const elSyncBar = document.getElementById('hud-sync-bar');
 const elSyncCard = document.getElementById('sync-card');
@@ -293,16 +344,15 @@ function adjustSync(delta, reason = '') {
 }
 
 function updateObjective() {
-  if (state.flags.book_bought) {
-    elObj.textContent = "Return to Jonas's apartment and sit at the reading chair with The Ego Tunnel.";
-  } else if (state.flags.has_ego_tunnel) {
-    elObj.textContent = 'Bring The Ego Tunnel to Miles Bainbridge at the front counter.';
-  } else if (state.flags.met_elena) {
-    elObj.textContent = 'Follow the warm storefront glow down the wet street to Bainbridge Books.';
-  } else {
-    elObj.textContent = 'Step out of Building 04 into the Old District for your 20:30 date with Elena (or inspect the apartment first).';
+  elPillLedger.textContent = `[L] LEDGER (${state.collectedArtifacts.size}/15)`;
+  saveGame();
+}
+
+function addInventoryItem(name) {
+  if (!state.inventory.includes(name)) {
+    state.inventory.push(name);
+    saveGame();
   }
-  elPillLedger.textContent = `[L] LEDGER (${state.collectedArtifacts.size}/11)`;
 }
 
 function updateArchitectUI() {
@@ -398,6 +448,7 @@ function openModal(el) {
 
 function closeAllModals() {
   voices.stop();
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   const wasSettings = !elSettingsModal.classList.contains('hidden');
   [elDlgModal, elArtModal, elKeyModal, elLedgerModal, elSettingsModal].forEach(m => m.classList.add('hidden'));
   if (state.mode === 'modal') {
@@ -528,18 +579,22 @@ function handleKeypadKey(k) {
 
 function openLedger() {
   const qEl = document.getElementById('ledger-quests');
-  const quests = [
-    { name: 'UNIT 2B: SEALED ARCHITECT', done: !!state.flags.quest_unit2b },
-    { name: 'BROWNOUT TELEMETRY: GRID 04', done: !!state.flags.quest_brownout },
-    { name: "CLARA'S MARGIN NOTES", done: !!state.flags.quest_margins }
-  ];
-  qEl.innerHTML = quests.map(q =>
-    `<div class="quest-chip ${q.done ? 'done' : ''}">${q.done ? '✓ ' : '○ '}${q.name}</div>`
-  ).join('');
+  const threads = [];
+  if (state.flags.quest_unit2b) threads.push('✓ UNIT 2B: ARCHITECT ARCHIVE');
+  if (state.flags.quest_brownout) threads.push('✓ GRID 04: BROWNOUT TELEMETRY');
+  if (state.flags.quest_margins) threads.push('✓ BAINBRIDGE: MARGIN NOTES');
+  qEl.innerHTML = threads.length
+    ? threads.map(t => `<div class="quest-chip done">${t}</div>`).join('')
+    : '<div class="ledger-item-sub">Your analog notebook is blank. Explore quietly—nothing in District 04 announces itself.</div>';
+
+  const invEl = document.getElementById('ledger-inventory');
+  invEl.innerHTML = state.inventory.length
+    ? state.inventory.map(item => `<div class="quest-chip done">◆ ${item}</div>`).join('')
+    : '<div class="ledger-item-sub">Pockets empty (Echo wrist unit only).</div>';
 
   const listEl = document.getElementById('ledger-list');
   if (state.collectedArtifacts.size === 0) {
-    listEl.innerHTML = '<div class="ledger-item-sub">No artifacts logged yet. Inspect objects with [E] or toggle Architect\'s Eye [F] to spot hidden seams.</div>';
+    listEl.innerHTML = '<div class="ledger-item-sub">No notes recorded yet. Examine objects up close with [E].</div>';
   } else {
     listEl.innerHTML = '';
     state.collectedArtifacts.forEach(id => {
@@ -566,13 +621,30 @@ let focusedInteractable = null;
 function triggerInteract(item) {
   if (!item) return;
   if (item.type === 'artifact') {
+    if (item.artifactId === 'invoice_2057') addInventoryItem('2057 Conduit Sheet');
+    if (item.artifactId === 'maint_slip') addInventoryItem('Facilities Slip #09-B');
+    if (item.artifactId === 'trash_receipt') addInventoryItem('Damp Mercy Pharmacy Receipt');
+    if (item.artifactId === 'whetstone_proto') addInventoryItem('Air-Gapped Whetstone Slate');
     showArtifact(item.artifactId);
   } else if (item.type === 'dialogue') {
     startDialogue(item.dialogueId);
   } else if (item.type === 'keypad') {
     openKeypad();
-  } else if (item.type === 'toast') {
-    pushEcho(item.toastText, 'hau');
+  } else if (item.type === 'flavor' || item.type === 'toast') {
+    pushEcho(item.flavorText || item.toastText, 'hau');
+  } else if (item.type === 'toggle_lamp') {
+    state.lampOn = !state.lampOn;
+    sound.playKeypadBeep(null);
+    if (world.dynamic.aptLamp) world.dynamic.aptLamp.intensity = state.lampOn ? 13 : 0.4;
+    if (world.dynamic.aptLampBulb) world.dynamic.aptLampBulb.visible = state.lampOn;
+    pushEcho(state.lampOn ? 'You click the brass desk lamp back on. Warm tungsten spills across the walnut.' : 'You click the desk lamp off. Only the rain-filtered glow of Zephyr remains.', '');
+  } else if (item.type === 'toggle_breaker') {
+    state.breakerOn = !state.breakerOn;
+    sound.playBrownoutDip();
+    if (world.dynamic.hallLight) world.dynamic.hallLight.intensity = state.breakerOn ? 9 : 0.6;
+    if (world.dynamic.hallStrip) world.dynamic.hallStrip.visible = state.breakerOn;
+    if (world.dynamic.breakerLed) world.dynamic.breakerLed.material.color.set(state.breakerOn ? '#6ee09a' : '#e06d53');
+    pushEcho(state.breakerOn ? 'Hallway circuit restored.' : 'You flip the Floor 02/03 circuit. The overhead strip dies—leaving the corridor in quiet shadow.', '');
   } else if (item.type === 'wine') {
     if (state.drankWine) {
       pushEcho('The apathic wine glass is empty.', '');
@@ -592,15 +664,16 @@ function triggerInteract(item) {
       showArtifact('brownout_telemetry');
     } else {
       sound.playKeypadBeep(false);
-      pushEcho('UTILITY JUNCTION LOCKED: Directorate encryption active. Wait for the streetlamps to dip during a municipal brownout.', 'warn');
+      pushEcho('Diagnostic port sealed under active Directorate bus encryption. The casing hums faintly.', '');
     }
   } else if (item.type === 'ego_tunnel') {
     state.flags.has_ego_tunnel = true;
+    addInventoryItem('The Ego Tunnel (Unindexed)');
     world.dynamic.egoTunnelMesh.visible = false;
     showArtifact('ego_tunnel');
   } else if (item.type === 'read_book') {
     if (!state.flags.book_bought) {
-      pushEcho('You sit for a moment, listening to the rain. Nothing new to read yet—head out into the Old District.', '');
+      pushEcho('You sink into the worn leather for a quiet minute, listening to rain tap the glass. Still need to step out into the night.', '');
       return;
     }
     sound.playHauGlitch();
@@ -667,6 +740,34 @@ document.getElementById('btn-close-artifact').addEventListener('click', closeAll
 document.getElementById('btn-close-keypad').addEventListener('click', closeAllModals);
 document.getElementById('btn-close-ledger').addEventListener('click', closeAllModals);
 document.getElementById('btn-resume').addEventListener('click', closeAllModals);
+
+document.getElementById('btn-reset-save').addEventListener('click', () => {
+  localStorage.removeItem('concordance_save_v2');
+  location.reload();
+});
+
+function renderChapterList() {
+  const el = document.getElementById('chapter-jump-list');
+  if (!el) return;
+  const chapters = [
+    { id: 'act1_night1', label: 'Act I · Night 1 — Baseline 88.9% (Old District)', ready: true }
+  ];
+  el.innerHTML = '';
+  chapters.forEach(ch => {
+    const btn = document.createElement('button');
+    btn.className = 'dlg-choice-btn';
+    btn.textContent = ch.label;
+    btn.addEventListener('click', () => {
+      closeAllModals();
+      sound.init();
+      state.playerPos.set(0.4, 1.65, 1.8);
+      state.yaw = 0.05;
+      startTriptych('opening');
+    });
+    el.appendChild(btn);
+  });
+}
+renderChapterList();
 
 // ============================================================================
 // INPUT, INVERTED MOUSE & 1ST/3RD PERSON CONTROLS

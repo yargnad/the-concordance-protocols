@@ -78,11 +78,7 @@
         <div class="zone-tag" id="hud-zone">JONAS'S APARTMENT · 3F</div>
         <div class="fps-tag hidden" id="hud-fps">60 FPS</div>
       </div>
-      <div class="objective-box">
-        <div class="obj-label">CURRENT THREAD</div>
-        <div class="obj-text" id="hud-objective">Leave for your 20:30 date with Elena in the Old District.</div>
-      </div>
-      <div id="brownout-banner" class="brownout-banner hidden">⚡ MUNICIPAL VOLTAGE DROP — DIAGNOSTIC PORTS UNENCRYPTED</div>
+      <div id="brownout-banner" class="brownout-banner hidden">⚡ MUNICIPAL VOLTAGE DROP</div>
     </div>
 
     <div class="hud-top-right">
@@ -170,6 +166,9 @@
         <button id="btn-close-ledger" class="ghost-btn">CLOSE [L / ESC]</button>
       </div>
       <div class="ledger-quests" id="ledger-quests"></div>
+      <div class="modal-eyebrow" style="margin-top:8px">CARRIED ITEMS (INVENTORY)</div>
+      <div class="ledger-quests" id="ledger-inventory"></div>
+      <div class="modal-eyebrow" style="margin-top:8px">RECOVERED NOTES &amp; OBSERVATIONS</div>
       <div class="ledger-list" id="ledger-list"></div>
     </div>
   </div>
@@ -188,7 +187,8 @@
       <div class="settings-tabs">
         <button class="tab-btn active" data-tab="graphics">GRAPHICS</button>
         <button class="tab-btn" data-tab="controls">CAMERA &amp; CONTROLS</button>
-        <button class="tab-btn" data-tab="audio">AUDIO &amp; SOUNDTRACK</button>
+        <button class="tab-btn" data-tab="audio">AUDIO &amp; OST</button>
+        <button class="tab-btn" data-tab="chapters">CHAPTERS &amp; SAVE</button>
       </div>
 
       <!-- TAB 1: GRAPHICS -->
@@ -306,6 +306,16 @@
             <button id="btn-ost-reset" class="ghost-btn">RESET SYNTH</button>
           </div>
         </div>
+      </div>
+
+      <!-- TAB 4: CHAPTERS & SAVE -->
+      <div class="tab-pane" id="tab-chapters">
+        <div class="setting-row">
+          <label>Auto-Save Status <span id="save-status">ACTIVE</span></label>
+          <button id="btn-reset-save" class="ghost-btn">NEW GAME / WIPE SAVE</button>
+        </div>
+        <div class="modal-eyebrow" style="margin-top:6px">CHAPTER SELECT / DEV JUMP</div>
+        <div id="chapter-jump-list" class="dlg-choices"></div>
       </div>
     </div>
   </div>
