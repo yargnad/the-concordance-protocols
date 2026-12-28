@@ -9,8 +9,9 @@
 <body>
   <canvas id="game-canvas"></canvas>
 
-  <!-- Subtle cinematic vignette & film grain -->
+  <!-- Subtle cinematic vignette & optional film grain -->
   <div id="vignette"></div>
+  <div id="film-grain"></div>
 
   <!-- TITLE SCREEN -->
   <div id="title-screen" class="overlay active">
@@ -20,7 +21,7 @@
       <p class="subtitle">Episode I · Night 1 — <em>"The Cage has the answers. The Key has the questions."</em></p>
 
       <div class="preset-row">
-        <span class="preset-label">HARDWARE PRESET</span>
+        <span class="preset-label">GRAPHICS PRESET</span>
         <div class="preset-buttons" id="title-presets">
           <button data-preset="low">LOW</button>
           <button data-preset="medium">MEDIUM</button>
@@ -31,14 +32,17 @@
 
       <div class="title-actions">
         <button id="btn-start" class="primary-btn">BEGIN NIGHT I</button>
+        <button id="btn-title-settings" class="ghost-btn">SETTINGS &amp; CONTROLS</button>
       </div>
 
       <div class="controls-hint">
         <span><b>WASD</b> Move</span>
-        <span><b>Mouse / Arrows</b> Look</span>
+        <span><b>Drag / Dbl-Click</b> Look</span>
+        <span><b>V</b> 1st/3rd Person</span>
+        <span><b>C</b> Shoulder Offset</span>
         <span><b>E</b> Interact</span>
         <span><b>F</b> Architect's Eye</span>
-        <span><b>L</b> Personal Ledger</span>
+        <span><b>L</b> Ledger</span>
         <span><b>P / Esc</b> Settings</span>
       </div>
     </div>
@@ -70,10 +74,13 @@
   <!-- IN-GAME DIEGETIC ECHO HUD -->
   <div id="hud">
     <div class="hud-top-left">
-      <div class="zone-tag" id="hud-zone">JONAS'S APARTMENT · 3F</div>
+      <div class="zone-row">
+        <div class="zone-tag" id="hud-zone">JONAS'S APARTMENT · 3F</div>
+        <div class="fps-tag hidden" id="hud-fps">60 FPS</div>
+      </div>
       <div class="objective-box">
         <div class="obj-label">CURRENT THREAD</div>
-        <div class="obj-text" id="hud-objective">Leave for your 20:30 date with Elara in the Old District.</div>
+        <div class="obj-text" id="hud-objective">Leave for your 20:30 date with Elena in the Old District.</div>
       </div>
       <div id="brownout-banner" class="brownout-banner hidden">⚡ MUNICIPAL VOLTAGE DROP — DIAGNOSTIC PORTS UNENCRYPTED</div>
     </div>
@@ -92,6 +99,7 @@
         <div class="sync-status" id="hud-sync-status">TOLERANCE BAND: 85.0% — 92.0%</div>
       </div>
       <div class="hud-pills">
+        <span class="pill" id="pill-cam">[V] 1ST PERSON</span>
         <span class="pill" id="pill-architect">[F] ARCHITECT'S EYE: OFF</span>
         <span class="pill" id="pill-ledger">[L] LEDGER (0/11)</span>
       </div>
@@ -106,14 +114,19 @@
 
     <div class="echo-feed" id="echo-feed"></div>
 
-    <div id="click-to-look" class="click-to-look hidden">DRAG TO LOOK · DOUBLE-CLICK TO LOCK MOUSE · OR ARROW KEYS</div>
+    <div id="click-to-look" class="click-to-look hidden">DRAG TO LOOK · DBL-CLICK LOCK · [V] 3RD PERSON · [P] SETTINGS</div>
   </div>
 
   <!-- DIALOGUE MODAL -->
   <div id="dialogue-modal" class="modal hidden">
     <div class="modal-card dialogue-card">
-      <div class="modal-eyebrow" id="dlg-meta">SYNC 94.2%</div>
-      <h2 id="dlg-speaker">ELARA V.</h2>
+      <div class="dlg-header">
+        <div>
+          <div class="modal-eyebrow" id="dlg-meta">SYNC 94.2%</div>
+          <h2 id="dlg-speaker">ELENA V.</h2>
+        </div>
+        <button id="btn-replay-voice" class="ghost-btn">🔊 REPLAY VOICE</button>
+      </div>
       <p id="dlg-text" class="dlg-body"></p>
       <div id="dlg-choices" class="dlg-choices"></div>
     </div>
@@ -127,7 +140,7 @@
       <div class="art-loc" id="art-loc">LOCATION</div>
       <pre id="art-body" class="art-body"></pre>
       <div class="modal-footer">
-        <button id="btn-close-artifact" class="primary-btn">LOG TO LEDGER & CLOSE [E / ESC]</button>
+        <button id="btn-close-artifact" class="primary-btn">LOG TO LEDGER &amp; CLOSE [E / ESC]</button>
       </div>
     </div>
   </div>
@@ -152,7 +165,7 @@
       <div class="modal-header-row">
         <div>
           <div class="modal-eyebrow">JONAS K. // ANALOG PERSONAL LEDGER</div>
-          <h2>FOUND OBJECTS & HIDDEN THREADS</h2>
+          <h2>FOUND OBJECTS &amp; HIDDEN THREADS</h2>
         </div>
         <button id="btn-close-ledger" class="ghost-btn">CLOSE [L / ESC]</button>
       </div>
@@ -161,23 +174,138 @@
     </div>
   </div>
 
-  <!-- SETTINGS / PAUSE MODAL -->
+  <!-- FULL MODERN SETTINGS SUITE MODAL -->
   <div id="settings-modal" class="modal hidden">
     <div class="modal-card settings-card">
-      <div class="modal-eyebrow">SYSTEM // HARDWARE SCALABILITY</div>
-      <h2>PAUSED</h2>
-      <div class="preset-row">
-        <span class="preset-label">GRAPHICS QUALITY</span>
-        <div class="preset-buttons" id="pause-presets">
-          <button data-preset="low">LOW</button>
-          <button data-preset="medium">MEDIUM</button>
-          <button data-preset="high">HIGH</button>
-          <button data-preset="ultra">ULTRA</button>
+      <div class="modal-header-row">
+        <div>
+          <div class="modal-eyebrow">SYSTEM CONFIGURATION</div>
+          <h2>SETTINGS</h2>
+        </div>
+        <button id="btn-resume" class="primary-btn">APPLY &amp; RESUME</button>
+      </div>
+
+      <div class="settings-tabs">
+        <button class="tab-btn active" data-tab="graphics">GRAPHICS</button>
+        <button class="tab-btn" data-tab="controls">CAMERA &amp; CONTROLS</button>
+        <button class="tab-btn" data-tab="audio">AUDIO &amp; SOUNDTRACK</button>
+      </div>
+
+      <!-- TAB 1: GRAPHICS -->
+      <div class="tab-pane active" id="tab-graphics">
+        <div class="setting-row">
+          <label>Quality Preset</label>
+          <div class="preset-buttons" id="pause-presets">
+            <button data-preset="low">LOW</button>
+            <button data-preset="medium">MEDIUM</button>
+            <button data-preset="high">HIGH</button>
+            <button data-preset="ultra">ULTRA</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label>Resolution Scale <span id="val-res">100%</span></label>
+          <input type="range" id="opt-res" min="0.5" max="1.6" step="0.05" value="1.0" />
+        </div>
+        <div class="setting-row">
+          <label>Cinematic Bloom (Post-Processing)</label>
+          <input type="checkbox" id="opt-bloom" checked />
+        </div>
+        <div class="setting-row">
+          <label>Real-Time Shadows</label>
+          <input type="checkbox" id="opt-shadows" checked />
+        </div>
+        <div class="setting-row">
+          <label>Wet Puddle Reflections</label>
+          <input type="checkbox" id="opt-puddles" checked />
+        </div>
+        <div class="setting-row">
+          <label>Volumetric Streetlamp Cones</label>
+          <input type="checkbox" id="opt-volumetric" checked />
+        </div>
+        <div class="setting-row">
+          <label>35mm Film Grain Overlay</label>
+          <input type="checkbox" id="opt-grain" checked />
+        </div>
+        <div class="setting-row">
+          <label>Show Live FPS Counter</label>
+          <input type="checkbox" id="opt-fps" />
         </div>
       </div>
-      <div class="settings-actions">
-        <button id="btn-toggle-audio" class="ghost-btn">AUDIO: ON</button>
-        <button id="btn-resume" class="primary-btn">RESUME</button>
+
+      <!-- TAB 2: CAMERA & CONTROLS -->
+      <div class="tab-pane" id="tab-controls">
+        <div class="setting-row">
+          <label>Camera Perspective <em>([V] in-game)</em></label>
+          <select id="opt-cam-mode">
+            <option value="first">First-Person</option>
+            <option value="third">Third-Person</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label>3rd-Person Shoulder Offset <em>([C] in-game)</em></label>
+          <select id="opt-shoulder">
+            <option value="right">Right Shoulder</option>
+            <option value="center">Center</option>
+            <option value="left">Left Shoulder</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label>Invert Mouse Y-Axis</label>
+          <input type="checkbox" id="opt-invert-y" />
+        </div>
+        <div class="setting-row">
+          <label>Invert Mouse X-Axis</label>
+          <input type="checkbox" id="opt-invert-x" />
+        </div>
+        <div class="setting-row">
+          <label>Mouse Sensitivity <span id="val-sens">1.0x</span></label>
+          <input type="range" id="opt-sens" min="0.3" max="2.5" step="0.1" value="1.0" />
+        </div>
+        <div class="setting-row">
+          <label>Field of View (FOV) <span id="val-fov">68°</span></label>
+          <input type="range" id="opt-fov" min="55" max="95" step="1" value="68" />
+        </div>
+        <div class="setting-row">
+          <label>First-Person Head Bob</label>
+          <input type="checkbox" id="opt-bob" checked />
+        </div>
+      </div>
+
+      <!-- TAB 3: AUDIO & CUSTOM SOUNDTRACK -->
+      <div class="tab-pane" id="tab-audio">
+        <div class="setting-row">
+          <label>Master Volume <span id="val-master">75%</span></label>
+          <input type="range" id="opt-vol-master" min="0" max="1" step="0.05" value="0.75" />
+        </div>
+        <div class="setting-row">
+          <label>Rain &amp; City Ambience <span id="val-amb">70%</span></label>
+          <input type="range" id="opt-vol-amb" min="0" max="1" step="0.05" value="0.70" />
+        </div>
+        <div class="setting-row">
+          <label>Music / Soundtrack <span id="val-music">65%</span></label>
+          <input type="range" id="opt-vol-music" min="0" max="1" step="0.05" value="0.65" />
+        </div>
+        <div class="setting-row">
+          <label>NPC &amp; Chorus Voices <span id="val-voice">85%</span></label>
+          <input type="range" id="opt-vol-voice" min="0" max="1" step="0.05" value="0.85" />
+        </div>
+        <div class="setting-row">
+          <label>Enable Voiced NPC Dialogue &amp; Narration</label>
+          <input type="checkbox" id="opt-voice-on" checked />
+        </div>
+        <div class="setting-row ost-box">
+          <div class="ost-info">
+            <label>Custom Soundtrack Override</label>
+            <div class="ost-status" id="ost-status">Active: Built-In Analog Synth Score</div>
+          </div>
+          <div class="ost-actions">
+            <label class="ghost-btn file-btn">
+              LOAD AUDIO FILE
+              <input type="file" id="opt-ost-file" accept="audio/*" hidden />
+            </label>
+            <button id="btn-ost-reset" class="ghost-btn">RESET SYNTH</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>

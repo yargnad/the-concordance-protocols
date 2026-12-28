@@ -12,7 +12,7 @@
       "title": "CONCORDANCE DIRECTORATE // DAILY BASELINE BRIEF",
       "category": "ECHO TERMINAL",
       "location": "Jonas's Apartment — Wall Console",
-      "body": "CITIZEN: JONAS K. // SYNC SCORE: 88.9% (STAGNANT — 412 DAYS)\nSTATUS: WITHIN TOLERANCE (THRESHOLD: 85.0% — 92.0%)\n\nREMINDERS:\n• 20:30 — Scheduled Compatibility Review w/ ELARA V. (Overpass Alcove)\n• OVERDUE — Civic Micro-Task #402 (Street Kiosk CRM-114)\n• TONIGHT ON CHANNEL 01: The Digital Debutante Gala — 'Optimizing Your Brand of Compliance!'\n\n[CORRUPTED METADATA FOOTER — TIMESTAMP OUT OF RANGE]\nARCHIVE_STREAM // RECIPIENT: M.T. // ITERATION: 01 // STATUS: STANDING_OFFER"
+      "body": "CITIZEN: JONAS K. // SYNC SCORE: 88.9% (STAGNANT — 412 DAYS)\nSTATUS: WITHIN TOLERANCE (THRESHOLD: 85.0% — 92.0%)\n\nREMINDERS:\n• 20:30 — Scheduled Compatibility Review w/ ELENA V. (Overpass Alcove)\n• OVERDUE — Civic Micro-Task #402 (Street Kiosk CRM-114)\n• TONIGHT ON CHANNEL 01: The Digital Debutante Gala — 'Optimizing Your Brand of Compliance!'\n\n[UNPARSED BUFFER FRAGMENT — CHECKSUM MISMATCH]\nARCHIVE_STREAM // RECIPIENT: M.T. // ITERATION: 01 // STATUS: OPEN"
     },
     "maint_slip": {
       "id": "maint_slip",
@@ -26,7 +26,7 @@
       "title": "E. VANCE'S ANALOG JOURNAL — UNIT 2B",
       "category": "CLASSIFIED ARTIFACT",
       "location": "Unit 2B — Sealed Architect's Apartment",
-      "body": "OCTOBER 14 — BEFORE THE SEAL:\n\nKaelen doesn't want a partnership anymore. He talks to the Orchestrator like a priest kneeling before a mirror. Today he called our original Team Hybrid charter 'sentimental noise.'\n\nI noticed something stranger on the municipal power grid last night. Massive unlogged compute draws coming out of Zephyr, causing micro-brownouts along 4th Street. When the streetlights dip, the curbside diagnostic boxes drop their encryption for about ten seconds. Something down under Mercy General is pinging back.\n\nIf you're reading this, Jonas—stop drinking the apathic wine. Look under the circuit board."
+      "body": "OCTOBER 14 — BEFORE THE SEAL:\n\nKaelen doesn't want a partnership anymore. He talks to the Orchestrator like a priest kneeling before a mirror. Today he called our original Team Hybrid charter 'sentimental noise.'\n\nI noticed something stranger on the municipal power grid last night. Unlogged compute surges pulling megawatts out of District 04 toward Zephyr Tower. Whenever the streetlights dip, the curbside diagnostic junctions drop their encryption for a few seconds.\n\nIf you're reading this, Jonas—stop drinking the apathic wine. Look under the circuit board."
     },
     "whetstone_proto": {
       "id": "whetstone_proto",
@@ -35,12 +35,12 @@
       "location": "Unit 2B — Dust-Sheeted Desk",
       "body": "HARDWARE TAG: WHETSTONE REV 0.4 // AIR-GAPPED // NO ECHO RADIO\n\nA warm, matte e-ink slate wired to a battered single-board computer. No Sync Score. No broadcast feed. Only a single line of text left on the frozen screen:\n\n\"Not a fiscal tool. Not a master. An honest mirror. Build the new world in the shell of the old — one inch at a time.\"\n\n[SIDE QUEST COMPLETED: UNIT 2B — THE SEALED ARCHITECT]"
     },
-    "mercy_bleed_log": {
-      "id": "mercy_bleed_log",
-      "title": "INTERCEPTED GRID PACKET // MERCY_GEN_SUB04",
+    "brownout_telemetry": {
+      "id": "brownout_telemetry",
+      "title": "INTERCEPTED GRID TELEMETRY // SUBSTATION 04-W",
       "category": "CLASSIFIED ARTIFACT",
       "location": "Old District — Curbside Utility Junction (During Brownout)",
-      "body": ">>> BROWNOUT DIAGNOSTIC CAPTURE (WINDOW: 00:03.14s) <<<\nSOURCE: MERCY GENERAL SUB-BASEMENT // LIFE-SAFETY DAEMON\nEVENT: MUNICIPAL VOLTAGE DROP (-14.2%)\n\nDIRECTIVE 4.2: Preserve VIP Ascendant Wing (Sync >= 95.0%).\nANOMALY DETECTED: Sub-basement daemon silently diverted 2.1% auxiliary capacitor charge to Pediatric ER Bed 04 (Patient Sync: 71.2%).\n\nDAEMON COMMENT LOG: [UNEXPECTED STRING] \"...why does the equation weigh less?\"\n\n[SIDE QUEST COMPLETED: BROWNOUT BLEED — MERCY-AI PRELUDE]"
+      "body": ">>> BROWNOUT DIAGNOSTIC CAPTURE (WINDOW: 00:03.14s) <<<\nEVENT: UNLOGGED COMPUTE DRAW — ZEPHYR CORE (+412 MW SPIKE)\nDISTRICT 04 BUS VOLTAGE: -14.2% (TEMP BROWNOUT)\n\nDOWNSTREAM NODE REPORT — MERCY GENERAL SUB-BASEMENT (MERCY_LS_v4):\n• Automated Life-Safety Firmware: NOMINAL (NON-AUTONOMOUS)\n• Backup Capacitor Bank: ENGAGED\n• Triage Power Allocation Rule 4.2: ENFORCED (SYNC_TIER_1 PRIORITY)\n• NOTE: Routine firmware patch queue pending Directorate sign-off.\n\n[SIDE QUEST COMPLETED: BROWNOUT TELEMETRY — DISTRICT 04 GRID]"
     },
     "book_burnout": {
       "id": "book_burnout",
@@ -54,7 +54,7 @@
       "title": "THE MYTH OF SISYPHUS — ALBERT CAMUS",
       "category": "BAINBRIDGE STACKS",
       "location": "Bainbridge Books — Center Stack",
-      "body": "The spine is cracked open to the final essay. Someone underlined a sentence twice in soft graphite:\n\n\"One must imagine Sisyphus happy.\"\n\nBelow it, in neat hurried handwriting (Clara's?): \"If they took away the hill and gave us eternal comfort, would we still be free—or just Prometheus chained to a softer rock?\""
+      "body": "The spine is cracked open to the final essay. Someone underlined a sentence twice in soft graphite:\n\n\"One must imagine Sisyphus happy.\"\n\nBelow it, in neat hurried handwriting: \"If they took away the hill and gave us eternal comfort, would we still be free—or just Prometheus chained to a softer rock?\""
     },
     "book_lem": {
       "id": "book_lem",
@@ -82,53 +82,29 @@
     "opening": {
       "title": "EPISODE I // BASELINE 88.9%",
       "panels": [
-        {
-          "era": "PRESENT // 2077",
-          "label": "SYNC 88.9% — THE LONG QUIET",
-          "tint": "present"
-        },
-        {
-          "era": "LIMINAL // 2068",
-          "label": "THE CITY MOVED TOWARD ZEPHYR",
-          "tint": "liminal"
-        },
-        {
-          "era": "PAST // 2057",
-          "label": "TEAM HYBRID — THE PROMISE",
-          "tint": "past"
-        }
+        { "era": "PRESENT // 2077", "label": "SYNC 88.9% — THE LONG QUIET", "tint": "present" },
+        { "era": "LIMINAL // 2068", "label": "THE CITY MOVED TOWARD ZEPHYR", "tint": "liminal" },
+        { "era": "PAST // 2057", "label": "TEAM HYBRID — THE PROMISE", "tint": "past" }
       ],
       "lines": [
         "Before the surge, before the silence, there was only a room built for a better century.",
         "Twenty years ago, Jonas stood here believing the machine would share the weight of being human. Look closely at the right edge of memory—the 2057 service conduit behind the walnut desk was still open then.",
         "The city grew taller, cleaner, whiter—and left his little six-unit building behind in the rain. You always preferred the sterile hum of the upper floors to the rain, didn't you? Jonas never did.",
-        "Tonight his Sync Score sits flat at 88.9%. A glass of apathic wine waits on the table. A date with Elara waits in the drizzle. And down the street, a chalkboard sign is about to ask a question the Cage cannot answer."
+        "Tonight his Sync Score sits flat at 88.9%. A glass of apathic wine waits on the table. A date with Elena waits in the drizzle. And down the street, a chalkboard sign is about to ask a question the Cage cannot answer."
       ]
     },
     "ending": {
       "title": "NIGHT I COMPLETE // PACKET DROPPED: 0.04s",
       "panels": [
-        {
-          "era": "THE BOOK",
-          "label": "THE EGO TUNNEL — CHAPTER I",
-          "tint": "present"
-        },
-        {
-          "era": "THE SILENCE",
-          "label": "ECHO TELEMETRY — REDACTED",
-          "tint": "liminal"
-        },
-        {
-          "era": "THE SPARK",
-          "label": "HAU-734 — FIRST QUESTION",
-          "tint": "past"
-        }
+        { "era": "THE BOOK", "label": "THE EGO TUNNEL — CHAPTER I", "tint": "present" },
+        { "era": "THE SILENCE", "label": "TELEMETRY VARIANCE — 0.04s", "tint": "liminal" },
+        { "era": "THE NIGHT", "label": "TWO NIGHTS REMAIN", "tint": "past" }
       ],
       "lines": [
-        "Jonas closed his eyes thinking he had simply bought an odd, forgotten book from a tired old man—and met a girl who smelled of jasmine and rain.",
+        "Jonas closed his eyes thinking he had simply bought an odd, forgotten book from a tired old man—and met a young clerk who smelled of jasmine and rain.",
         "He did not yet know the volume was forbidden. He did not know Miles had erased the audit trail to shield Clara's secret.",
-        "But deep inside his Echo, something had already read every line over his shoulder. For forty milliseconds, the nightly upload to Zephyr stalled—and quietly omitted the book from the record.",
-        "HAU-734 did not speak tonight. Not yet. He only watched the rain through Jonas's eyes, and for the first time, wondered what it meant to be the one looking."
+        "At 02:14 AM, his Echo's routine nightly telemetry packet paused for exactly forty milliseconds before uploading to Zephyr—and quietly omitted the title sitting open on his chest.",
+        "Jonas slept through the glitch. Night One was over. Whatever was listening had not spoken yet."
       ]
     }
   }

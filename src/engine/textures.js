@@ -1,5 +1,17 @@
 import * as THREE from 'three';
 
+const loader = new THREE.TextureLoader();
+
+function loadPBR(url, repeatX = 1, repeatY = 1) {
+  const tex = loader.load(url);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
 function makeCanvas(w = 512, h = 512) {
   const c = document.createElement('canvas');
   c.width = w;
@@ -13,217 +25,77 @@ function toTex(canvas, repeatX = 1, repeatY = 1, isSRGB = true) {
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
   if (isSRGB) tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
 
-// Smooth Tadao-Ando / Gattaca architectural concrete (subtle form-ties, slight dust, NO heavy water stains)
 export function createArchitecturalConcrete(repeatX = 2, repeatY = 2) {
-  const c = makeCanvas(512, 512);
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#484a49';
-  ctx.fillRect(0, 0, 512, 512);
-
-  // Subtle tonal clouding
-  for (let i = 0; i < 180; i++) {
-    const x = Math.random() * 512;
-    const y = Math.random() * 512;
-    const r = 20 + Math.random() * 75;
-    const v = 64 + Math.floor(Math.random() * 22);
-    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
-    g.addColorStop(0, `rgba(${v},${v + 1},${v},0.16)`);
-    g.addColorStop(1, 'rgba(65,67,66,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-
-  // Fine grain
-  const img = ctx.getImageData(0, 0, 512, 512);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const n = (Math.random() - 0.5) * 14;
-    img.data[i] = Math.max(0, Math.min(255, img.data[i] + n));
-    img.data[i + 1] = Math.max(0, Math.min(255, img.data[i + 1] + n));
-    img.data[i + 2] = Math.max(0, Math.min(255, img.data[i + 2] + n));
-  }
-  ctx.putImageData(img, 0, 0);
-
-  // Architectural formwork panel seams + form-tie dots
-  ctx.strokeStyle = 'rgba(22,24,24,0.45)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(1, 1, 254, 254);
-  ctx.strokeRect(257, 1, 254, 254);
-  ctx.strokeRect(1, 257, 254, 254);
-  ctx.strokeRect(257, 257, 254, 254);
-
-  ctx.fillStyle = 'rgba(20,22,22,0.55)';
-  const ties = [[42, 42], [212, 42], [42, 212], [212, 212], [298, 42], [468, 42], [298, 212], [468, 212], [42, 298], [212, 298], [42, 468], [212, 468], [298, 298], [468, 298], [298, 468], [468, 468]];
-  for (const [tx, ty] of ties) {
-    ctx.beginPath();
-    ctx.arc(tx, ty, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  const map = toTex(c, repeatX, repeatY, true);
-  const bump = toTex(c, repeatX, repeatY, false);
-  return { map, bumpMap: bump, bumpScale: 0.015, roughness: 0.78, metalness: 0.05 };
+  const map = loadPBR('./textures/concrete.jpg', repeatX, repeatY);
+  return { map, bumpMap: map, bumpScale: 0.018, roughness: 0.72, metalness: 0.06 };
 }
 
-// Rich dark walnut architectural paneling
 export function createWalnutPanel(repeatX = 2, repeatY = 2) {
-  const c = makeCanvas(512, 512);
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#332015';
-  ctx.fillRect(0, 0, 512, 512);
-
-  for (let y = 0; y < 512; y += 2) {
-    const wave = Math.sin(y * 0.045) * 10;
-    const tone = 42 + Math.floor(Math.sin(y * 0.12 + wave * 0.1) * 12 + Math.random() * 6);
-    ctx.fillStyle = `rgb(${tone + 14}, ${Math.floor(tone * 0.68)}, ${Math.floor(tone * 0.42)})`;
-    ctx.fillRect(0, y, 512, 2);
-  }
-  // Vertical panel grooves
-  ctx.fillStyle = 'rgba(12,7,4,0.65)';
-  for (let x = 0; x < 512; x += 128) {
-    ctx.fillRect(x, 0, 3, 512);
-  }
-  ctx.fillRect(0, 255, 512, 3);
-
-  const map = toTex(c, repeatX, repeatY, true);
-  const bump = toTex(c, repeatX, repeatY, false);
-  return { map, bumpMap: bump, bumpScale: 0.012, roughness: 0.48, metalness: 0.06 };
+  const map = loadPBR('./textures/walnut.jpg', repeatX, repeatY);
+  return { map, bumpMap: map, bumpScale: 0.015, roughness: 0.42, metalness: 0.08 };
 }
 
-// Wet rain-slicked asphalt with specular puddles
-export function createWetAsphalt(repeatX = 6, repeatY = 14) {
-  const diff = makeCanvas(512, 512);
-  const dctx = diff.getContext('2d');
-  dctx.fillStyle = '#181b1f';
-  dctx.fillRect(0, 0, 512, 512);
-
+export function createWetAsphalt(repeatX = 3, repeatY = 9) {
+  const map = loadPBR('./textures/asphalt.jpg', repeatX, repeatY);
+  // Procedural specular puddle roughness mask
   const rough = makeCanvas(512, 512);
   const rctx = rough.getContext('2d');
-  rctx.fillStyle = '#a8a8a8';
+  rctx.fillStyle = '#9c9c9c';
   rctx.fillRect(0, 0, 512, 512);
-
-  // Aggregate noise
-  for (let i = 0; i < 6000; i++) {
+  for (let i = 0; i < 20; i++) {
     const x = Math.random() * 512;
     const y = Math.random() * 512;
-    const v = 18 + Math.floor(Math.random() * 24);
-    dctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
-    dctx.fillRect(x, y, 2, 2);
-  }
-
-  // Dark mirror-smooth puddles in roughness map
-  for (let i = 0; i < 18; i++) {
-    const x = Math.random() * 512;
-    const y = Math.random() * 512;
-    const rx = 28 + Math.random() * 85;
-    const ry = 18 + Math.random() * 65;
+    const rx = 32 + Math.random() * 90;
+    const ry = 24 + Math.random() * 75;
     const g = rctx.createRadialGradient(x, y, 4, x, y, Math.max(rx, ry));
-    g.addColorStop(0, 'rgba(18,18,18,0.95)');
-    g.addColorStop(0.65, 'rgba(42,42,42,0.75)');
-    g.addColorStop(1, 'rgba(168,168,168,0)');
+    g.addColorStop(0, 'rgba(12,12,12,0.96)');
+    g.addColorStop(0.65, 'rgba(34,34,34,0.75)');
+    g.addColorStop(1, 'rgba(156,156,156,0)');
     rctx.fillStyle = g;
     rctx.beginPath();
     rctx.ellipse(x, y, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2);
     rctx.fill();
-
-    dctx.fillStyle = 'rgba(10,12,15,0.28)';
-    dctx.beginPath();
-    dctx.ellipse(x, y, rx * 0.9, ry * 0.9, 0, 0, Math.PI * 2);
-    dctx.fill();
   }
-
-  // Faint road center dashes
-  dctx.fillStyle = 'rgba(130,122,95,0.22)';
-  dctx.fillRect(250, 30, 10, 140);
-  dctx.fillRect(250, 280, 10, 140);
-
   return {
-    map: toTex(diff, repeatX, repeatY, true),
+    map,
     roughnessMap: toTex(rough, repeatX, repeatY, false),
-    bumpMap: toTex(diff, repeatX, repeatY, false),
-    bumpScale: 0.02,
-    roughness: 0.72,
-    metalness: 0.18
+    bumpMap: map,
+    bumpScale: 0.025,
+    roughness: 0.48,
+    metalness: 0.28,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.14
   };
 }
 
-// Aged oak floorboards for Bainbridge Books
 export function createBookshopWood(repeatX = 3, repeatY = 4) {
-  const c = makeCanvas(512, 512);
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#3b2718';
-  ctx.fillRect(0, 0, 512, 512);
-  const plankW = 64;
-  for (let i = 0; i < 8; i++) {
-    const shade = 48 + Math.floor(Math.random() * 22);
-    ctx.fillStyle = `rgb(${shade + 16}, ${Math.floor(shade * 0.72)}, ${Math.floor(shade * 0.44)})`;
-    ctx.fillRect(i * plankW + 1, 0, plankW - 2, 512);
-    ctx.fillStyle = 'rgba(15,9,5,0.5)';
-    ctx.fillRect(i * plankW, 0, 2, 512);
-    const joint = Math.floor(Math.random() * 440) + 30;
-    ctx.fillRect(i * plankW, joint, plankW, 2);
-  }
-  const map = toTex(c, repeatX, repeatY, true);
-  return { map, bumpMap: toTex(c, repeatX, repeatY, false), bumpScale: 0.018, roughness: 0.62, metalness: 0.04 };
+  const map = loadPBR('./textures/oakfloor.jpg', repeatX, repeatY);
+  return { map, bumpMap: map, bumpScale: 0.02, roughness: 0.54, metalness: 0.05 };
 }
 
-// Procedural packed vintage book spines texture for Bainbridge Books shelves
-export function createBookshelfTexture() {
-  const c = makeCanvas(512, 512);
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#140d08';
-  ctx.fillRect(0, 0, 512, 512);
+export function createBookshelfTexture(repeatX = 2, repeatY = 1) {
+  const map = loadPBR('./textures/bookshelf.jpg', repeatX, repeatY);
+  return { map, bumpMap: map, bumpScale: 0.032, roughness: 0.72, metalness: 0.04 };
+}
 
-  const palette = ['#4e2c21', '#2c3832', '#3d3326', '#5c4128', '#29303c', '#4b2323', '#61533b', '#2b241d', '#6e4c2e'];
-  const shelfRows = 4;
-  const rowH = 128;
-
-  for (let r = 0; r < shelfRows; r++) {
-    const baseY = r * rowH;
-    // Wooden shelf plank
-    ctx.fillStyle = '#2d1c11';
-    ctx.fillRect(0, baseY + rowH - 12, 512, 12);
-    ctx.fillStyle = 'rgba(255,210,150,0.08)';
-    ctx.fillRect(0, baseY + rowH - 12, 512, 2);
-
-    let x = 6;
-    while (x < 498) {
-      const bw = 12 + Math.floor(Math.random() * 18);
-      const bh = 74 + Math.floor(Math.random() * 34);
-      const col = palette[Math.floor(Math.random() * palette.length)];
-      ctx.fillStyle = col;
-      ctx.fillRect(x, baseY + rowH - 12 - bh, bw - 1, bh);
-
-      // Subtle worn gold/cream spine band
-      ctx.fillStyle = 'rgba(225,205,165,0.28)';
-      ctx.fillRect(x + 2, baseY + rowH - 12 - bh + 12, bw - 5, 3);
-      ctx.fillRect(x + 2, baseY + rowH - 28, bw - 5, 2);
-
-      // Spine highlight
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      ctx.fillRect(x + 1, baseY + rowH - 12 - bh, 2, bh);
-      x += bw + (Math.random() < 0.08 ? 8 : 1);
-    }
-  }
-  const map = toTex(c, 1, 1, true);
-  return { map, bumpMap: toTex(c, 1, 1, false), bumpScale: 0.03, roughness: 0.75, metalness: 0.02 };
+export function createBrutalistFacade(repeatX = 3, repeatY = 2) {
+  const map = loadPBR('./textures/facade.jpg', repeatX, repeatY);
+  return { map, bumpMap: map, bumpScale: 0.028, roughness: 0.78, metalness: 0.1 };
 }
 
 // Impossible analog chalkboard sign outside Bainbridge Books
 export function createChalkboardTexture() {
   const c = makeCanvas(512, 640);
   const ctx = c.getContext('2d');
-  // Wooden frame
   ctx.fillStyle = '#3b2617';
   ctx.fillRect(0, 0, 512, 640);
-  // Slate board
-  ctx.fillStyle = '#1b1f22';
+  ctx.fillStyle = '#191d20';
   ctx.fillRect(28, 28, 456, 584);
 
-  // Dusty chalk smudges
   for (let i = 0; i < 40; i++) {
     ctx.fillStyle = 'rgba(220,225,220,0.025)';
     ctx.beginPath();
@@ -231,7 +103,7 @@ export function createChalkboardTexture() {
     ctx.fill();
   }
 
-  ctx.fillStyle = 'rgba(235, 232, 220, 0.88)';
+  ctx.fillStyle = 'rgba(238, 234, 222, 0.9)';
   ctx.textAlign = 'center';
   ctx.font = 'bold 34px Georgia, serif';
   ctx.fillText('BAINBRIDGE BOOKS', 256, 108);
@@ -247,11 +119,11 @@ export function createChalkboardTexture() {
   ctx.fillText('THE CAGE', 256, 220);
   ctx.fillText('HAS THE ANSWERS.', 256, 266);
 
-  ctx.fillStyle = 'rgba(245, 212, 152, 0.92)';
+  ctx.fillStyle = 'rgba(248, 214, 152, 0.94)';
   ctx.fillText('THE KEY', 256, 360);
   ctx.fillText('HAS THE QUESTIONS.', 256, 406);
 
-  ctx.fillStyle = 'rgba(210, 215, 210, 0.55)';
+  ctx.fillStyle = 'rgba(210, 215, 210, 0.58)';
   ctx.font = '18px monospace';
   ctx.fillText('ANALOG ARCHIVES · OPEN LATE', 256, 540);
 
@@ -263,12 +135,12 @@ export function createKioskScreenTexture() {
   const c = makeCanvas(512, 768);
   const ctx = c.getContext('2d');
   const grad = ctx.createLinearGradient(0, 0, 0, 768);
-  grad.addColorStop(0, '#dbe6ec');
-  grad.addColorStop(1, '#9fb3be');
+  grad.addColorStop(0, '#e0ecf2');
+  grad.addColorStop(1, '#a5bac6');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 768);
 
-  ctx.fillStyle = '#152028';
+  ctx.fillStyle = '#142029';
   ctx.font = '600 22px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('CONCORDANCE DIRECTORATE', 256, 72);
@@ -303,23 +175,35 @@ export function createKioskScreenTexture() {
   return toTex(c, 1, 1, true);
 }
 
-// Distant facade windows texture for rainy brutalist skyline
-export function createSkylineWindowTexture() {
-  const c = makeCanvas(256, 512);
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#13181e';
-  ctx.fillRect(0, 0, 256, 512);
+// Rain-streaked procedural night environment map for realistic wet/metal PBR reflections
+export function createNightCityEnvMap(renderer) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color('#0c141d');
 
-  for (let y = 16; y < 496; y += 26) {
-    for (let x = 14; x < 240; x += 28) {
-      const lit = Math.random();
-      if (lit < 0.22) {
-        ctx.fillStyle = lit < 0.08 ? 'rgba(235,182,112,0.55)' : 'rgba(165,192,212,0.38)';
-      } else {
-        ctx.fillStyle = 'rgba(24,31,39,0.9)';
-      }
-      ctx.fillRect(x, y, 16, 14);
-    }
-  }
-  return toTex(c, 1, 1, true);
+  // Subtle amber street reflection bands + cool sky dome
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(20, 16, 12),
+    new THREE.MeshBasicMaterial({ color: '#1b2b3b', side: THREE.BackSide })
+  );
+  envScene.add(sky);
+
+  const amberStrip = new THREE.Mesh(
+    new THREE.PlaneGeometry(16, 2.5),
+    new THREE.MeshBasicMaterial({ color: '#ffb866', side: THREE.DoubleSide })
+  );
+  amberStrip.position.set(0, 2, -10);
+  envScene.add(amberStrip);
+
+  const coolStrip = new THREE.Mesh(
+    new THREE.PlaneGeometry(12, 4),
+    new THREE.MeshBasicMaterial({ color: '#a8cbe0', side: THREE.DoubleSide })
+  );
+  coolStrip.position.set(-10, 6, 4);
+  coolStrip.rotation.y = Math.PI / 2;
+  envScene.add(coolStrip);
+
+  const rt = pmrem.fromScene(envScene, 0.04);
+  pmrem.dispose();
+  return rt.texture;
 }

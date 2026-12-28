@@ -1,66 +1,209 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import './style.css';
 import loreData from './data/lore.json';
 import dialogueData from './data/dialogues.json';
 import { Soundscape } from './engine/audio.js';
+import { VoiceEngine } from './engine/voices.js';
+import { createNightCityEnvMap } from './engine/textures.js';
 import { buildWorld } from './engine/world.js';
 
 // ============================================================================
-// RENDERER & HARDWARE SCALABILITY PRESETS (LOW -> ULTRA)
+// PERSISTENT USER CONFIG (FULL MODERN GAME SETTINGS SUITE)
+// ============================================================================
+const DEFAULT_CONFIG = {
+  preset: 'high',
+  resScale: 1.0,
+  bloom: true,
+  shadows: true,
+  puddles: true,
+  volumetric: true,
+  grain: true,
+  showFps: false,
+  camMode: 'first',      // 'first' | 'third'
+  shoulder: 'right',     // 'left' | 'center' | 'right'
+  invertY: false,
+  invertX: false,
+  sensitivity: 1.0,
+  fov: 68,
+  headBob: true,
+  volMaster: 0.75,
+  volAmb: 0.70,
+  volMusic: 0.65,
+  volVoice: 0.85,
+  voiceEnabled: true
+};
+
+let config = { ...DEFAULT_CONFIG };
+try {
+  const saved = JSON.parse(localStorage.getItem('concordance_cfg_v2') || '{}');
+  config = { ...DEFAULT_CONFIG, ...saved };
+} catch (_) {}
+
+function saveConfig() {
+  try { localStorage.setItem('concordance_cfg_v2', JSON.stringify(config)); } catch (_) {}
+}
+
+const PRESETS = {
+  low:    { resScale: 0.6,  bloom: false, shadows: false, shadowSize: 256,  puddles: false, volumetric: false, grain: false, rainCount: 550,  bloomStrength: 0.0  },
+  medium: { resScale: 0.85, bloom: true,  shadows: true,  shadowSize: 512,  puddles: true,  volumetric: true,  grain: false, rainCount: 1200, bloomStrength: 0.32 },
+  high:   { resScale: 1.0,  bloom: true,  shadows: true,  shadowSize: 1024, puddles: true,  volumetric: true,  grain: true,  rainCount: 2000, bloomStrength: 0.48 },
+  ultra:  { resScale: 1.4,  bloom: true,  shadows: true,  shadowSize: 2048, puddles: true,  volumetric: true,  grain: true,  rainCount: 2600, bloomStrength: 0.62 }
+};
+
+// ============================================================================
+// RENDERER, POST-PROCESSING (UNREAL BLOOM) & ENVIRONMENT MAP
 // ============================================================================
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.42;
+renderer.toneMappingExposure = 1.38;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#090d12');
-scene.fog = new THREE.FogExp2('#0c131b', 0.022);
+scene.fog = new THREE.FogExp2('#0c131b', 0.020);
+scene.environment = createNightCityEnvMap(renderer);
 
-const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 140);
+const camera = new THREE.PerspectiveCamera(config.fov, window.innerWidth / window.innerHeight, 0.1, 140);
 camera.rotation.order = 'YXZ';
 
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(scene, camera);
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.48, 0.55, 0.72
+);
+const outputPass = new OutputPass();
+composer.addPass(renderPass);
+composer.addPass(bloomPass);
+composer.addPass(outputPass);
+
 const sound = new Soundscape();
+const voices = new VoiceEngine();
 const world = buildWorld(scene);
 
-const PRESETS = {
-  low:    { pixelRatio: 0.75, shadows: false, rainVisible: true,  rainOpacity: 0.25, fogDensity: 0.026 },
-  medium: { pixelRatio: 1.0,  shadows: true,  rainVisible: true,  rainOpacity: 0.36, fogDensity: 0.023 },
-  high:   { pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5), shadows: true, rainVisible: true, rainOpacity: 0.45, fogDensity: 0.020 },
-  ultra:  { pixelRatio: Math.min(window.devicePixelRatio || 1, 2.0), shadows: true, rainVisible: true, rainOpacity: 0.54, fogDensity: 0.018 }
-};
-let currentPreset = 'high';
-
-function applyPreset(name) {
-  currentPreset = name;
-  const p = PRESETS[name] || PRESETS.high;
-  renderer.setPixelRatio(p.pixelRatio);
+// ============================================================================
+// APPLY GRAPHICS, CAMERA & AUDIO SETTINGS IN REAL TIME
+// ============================================================================
+function applyConfig() {
+  const pr = Math.min(window.devicePixelRatio || 1, 2) * config.resScale;
+  renderer.setPixelRatio(pr);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
-  renderer.shadowMap.enabled = p.shadows;
-  scene.fog.density = p.fogDensity;
-  if (world.dynamic.rainPoints) {
-    world.dynamic.rainPoints.visible = p.rainVisible;
-    world.dynamic.rainPoints.material.opacity = p.rainOpacity;
-  }
-  document.querySelectorAll('.preset-buttons button').forEach(btn => {
-    btn.classList.toggle('selected', btn.dataset.preset === name);
+  composer.setPixelRatio(pr);
+  composer.setSize(window.innerWidth, window.innerHeight);
+
+  const p = PRESETS[config.preset] || PRESETS.high;
+  bloomPass.enabled = config.bloom;
+  bloomPass.strength = p.bloomStrength || 0.45;
+
+  renderer.shadowMap.enabled = config.shadows;
+  world.dynamic.shadowLights.forEach(l => {
+    l.castShadow = config.shadows;
+    if (l.shadow && l.shadow.mapSize.width !== p.shadowSize) {
+      l.shadow.mapSize.set(p.shadowSize, p.shadowSize);
+      if (l.shadow.map) { l.shadow.map.dispose(); l.shadow.map = null; }
+    }
   });
+
+  world.dynamic.puddles.forEach(m => { m.visible = config.puddles; });
+  world.dynamic.volumetricCones.forEach(c => { c.visible = config.volumetric; });
+  if (world.dynamic.rainGeo) {
+    world.dynamic.rainGeo.setDrawRange(0, p.rainCount);
+  }
+
+  document.getElementById('film-grain').style.display = config.grain ? 'block' : 'none';
+  document.getElementById('hud-fps').classList.toggle('hidden', !config.showFps);
+
+  camera.fov = config.fov;
+  camera.updateProjectionMatrix();
+
+  sound.setVolume('master', config.volMaster);
+  sound.setVolume('ambience', config.volAmb);
+  sound.setVolume('music', config.volMusic);
+  voices.volume = config.volVoice;
+  voices.enabled = config.voiceEnabled;
+
+  // Sync UI controls
+  document.querySelectorAll('.preset-buttons button').forEach(b => {
+    b.classList.toggle('selected', b.dataset.preset === config.preset);
+  });
+  document.getElementById('opt-res').value = config.resScale;
+  document.getElementById('val-res').textContent = `${Math.round(config.resScale * 100)}%`;
+  document.getElementById('opt-bloom').checked = config.bloom;
+  document.getElementById('opt-shadows').checked = config.shadows;
+  document.getElementById('opt-puddles').checked = config.puddles;
+  document.getElementById('opt-volumetric').checked = config.volumetric;
+  document.getElementById('opt-grain').checked = config.grain;
+  document.getElementById('opt-fps').checked = config.showFps;
+
+  document.getElementById('opt-cam-mode').value = config.camMode;
+  document.getElementById('opt-shoulder').value = config.shoulder;
+  document.getElementById('opt-invert-y').checked = config.invertY;
+  document.getElementById('opt-invert-x').checked = config.invertX;
+  document.getElementById('opt-sens').value = config.sensitivity;
+  document.getElementById('val-sens').textContent = `${config.sensitivity.toFixed(1)}x`;
+  document.getElementById('opt-fov').value = config.fov;
+  document.getElementById('val-fov').textContent = `${config.fov}°`;
+  document.getElementById('opt-bob').checked = config.headBob;
+
+  document.getElementById('opt-vol-master').value = config.volMaster;
+  document.getElementById('val-master').textContent = `${Math.round(config.volMaster * 100)}%`;
+  document.getElementById('opt-vol-amb').value = config.volAmb;
+  document.getElementById('val-amb').textContent = `${Math.round(config.volAmb * 100)}%`;
+  document.getElementById('opt-vol-music').value = config.volMusic;
+  document.getElementById('val-music').textContent = `${Math.round(config.volMusic * 100)}%`;
+  document.getElementById('opt-vol-voice').value = config.volVoice;
+  document.getElementById('val-voice').textContent = `${Math.round(config.volVoice * 100)}%`;
+  document.getElementById('opt-voice-on').checked = config.voiceEnabled;
+
+  updateCameraPill();
+  saveConfig();
 }
-applyPreset('high');
+
+function selectPreset(name) {
+  const p = PRESETS[name];
+  if (!p) return;
+  config.preset = name;
+  config.resScale = p.resScale;
+  config.bloom = p.bloom;
+  config.shadows = p.shadows;
+  config.puddles = p.puddles;
+  config.volumetric = p.volumetric;
+  config.grain = p.grain;
+  applyConfig();
+}
+
+function updateCameraPill() {
+  const pill = document.getElementById('pill-cam');
+  if (!pill) return;
+  if (config.camMode === 'third') {
+    const sh = config.shoulder.toUpperCase();
+    pill.textContent = `[V] 3RD PERSON (${sh})`;
+    pill.classList.add('active');
+  } else {
+    pill.textContent = '[V] 1ST PERSON';
+    pill.classList.remove('active');
+  }
+}
+
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  applyPreset(currentPreset);
+  applyConfig();
 });
 
 // ============================================================================
 // GAME STATE
 // ============================================================================
 const state = {
-  mode: 'title', // 'title' | 'triptych' | 'playing' | 'modal'
+  mode: 'title',
+  previousModeBeforeSettings: 'title',
   sync: 88.9,
   architectEye: false,
   drankWine: false,
@@ -69,7 +212,7 @@ const state = {
   currentZone: 'apartment',
   enteredBookshopOnce: false,
   brownoutActive: false,
-  brownoutClock: 18, // First brownout triggers ~14s after play starts
+  brownoutClock: 18,
   harmonizerAlertCooldown: 0,
   kioskUses: 0,
   playerPos: new THREE.Vector3(0.4, 1.65, 1.8),
@@ -77,7 +220,9 @@ const state = {
   pitch: -0.02,
   triptychId: null,
   triptychStep: 0,
-  keypadInput: ''
+  keypadInput: '',
+  lastSpokenText: '',
+  lastSpokenProfile: 'chorus'
 };
 
 // ============================================================================
@@ -101,6 +246,7 @@ const elIpSub = document.getElementById('ip-sub');
 const elEchoFeed = document.getElementById('echo-feed');
 const elBrownout = document.getElementById('brownout-banner');
 const elClickToLook = document.getElementById('click-to-look');
+const elFps = document.getElementById('hud-fps');
 
 const elDlgModal = document.getElementById('dialogue-modal');
 const elArtModal = document.getElementById('artifact-modal');
@@ -148,13 +294,13 @@ function adjustSync(delta, reason = '') {
 
 function updateObjective() {
   if (state.flags.book_bought) {
-    elObj.textContent = 'Return to Jonas\'s apartment and sit at the reading chair with The Ego Tunnel.';
+    elObj.textContent = "Return to Jonas's apartment and sit at the reading chair with The Ego Tunnel.";
   } else if (state.flags.has_ego_tunnel) {
     elObj.textContent = 'Bring The Ego Tunnel to Miles Bainbridge at the front counter.';
-  } else if (state.flags.met_elara) {
+  } else if (state.flags.met_elena) {
     elObj.textContent = 'Follow the warm storefront glow down the wet street to Bainbridge Books.';
   } else {
-    elObj.textContent = 'Step out of Building 04 into the Old District for your 20:30 date with Elara (or inspect the apartment first).';
+    elObj.textContent = 'Step out of Building 04 into the Old District for your 20:30 date with Elena (or inspect the apartment first).';
   }
   elPillLedger.textContent = `[L] LEDGER (${state.collectedArtifacts.size}/11)`;
 }
@@ -162,7 +308,7 @@ function updateObjective() {
 function updateArchitectUI() {
   if (state.drankWine) {
     state.architectEye = false;
-    elPillArch.textContent = '[F] ARCHITECT\'S EYE: DULLED (WINE)';
+    elPillArch.textContent = "[F] ARCHITECT'S EYE: DULLED (WINE)";
     elPillArch.classList.remove('active');
   } else {
     elPillArch.textContent = `[F] ARCHITECT'S EYE: ${state.architectEye ? 'ACTIVE' : 'OFF'}`;
@@ -171,7 +317,7 @@ function updateArchitectUI() {
 }
 
 // ============================================================================
-// LIVE 3D TRIPTYCH CUTSCENE SYSTEM
+// LIVE 3D TRIPTYCH CUTSCENE SYSTEM (WITH CHORUS VOICE)
 // ============================================================================
 function startTriptych(id) {
   const data = loreData.triptychs[id];
@@ -191,6 +337,7 @@ function startTriptych(id) {
     document.getElementById(`t-lbl-${idx}`).textContent = p.label;
   });
   document.getElementById('chorus-text').textContent = data.lines[0];
+  voices.speak(data.lines[0], 'chorus');
   document.getElementById('chorus-next-hint').textContent =
     data.lines.length > 1 ? 'CLICK OR PRESS [SPACE] TO CONTINUE' : 'CLICK OR PRESS [SPACE] TO ENTER';
 }
@@ -200,7 +347,9 @@ function advanceTriptych() {
   const data = loreData.triptychs[state.triptychId];
   state.triptychStep++;
   if (state.triptychStep < data.lines.length) {
-    document.getElementById('chorus-text').textContent = data.lines[state.triptychStep];
+    const line = data.lines[state.triptychStep];
+    document.getElementById('chorus-text').textContent = line;
+    voices.speak(line, 'chorus');
     if (state.triptychStep === data.lines.length - 1) {
       document.getElementById('chorus-next-hint').textContent =
         state.triptychId === 'ending' ? 'CLICK OR PRESS [SPACE] TO KEEP EXPLORING' : 'CLICK OR PRESS [SPACE] TO BEGIN NIGHT I';
@@ -211,6 +360,7 @@ function advanceTriptych() {
 }
 
 function finishTriptych() {
+  voices.stop();
   const endedId = state.triptychId;
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   elTriptych.classList.remove('active');
@@ -222,7 +372,9 @@ function finishTriptych() {
 
   if (endedId === 'opening') {
     sound.playEchoChime(false);
-    pushEcho('ECHO: Good evening, Jonas. Sync Score steady at 88.9%. Scheduled date with Elara V. in 4 minutes. Civic Micro-Task #402 remains overdue.', '');
+    const introMsg = 'Good evening, Jonas. Sync Score steady at 88.9%. Scheduled date with Elena in 4 minutes. Civic Micro-Task 402 remains overdue.';
+    pushEcho('ECHO: ' + introMsg, '');
+    voices.speak(introMsg, 'echo');
   } else if (endedId === 'ending') {
     pushEcho('NIGHT I COMPLETE — You may keep exploring the Old District for missed artifacts, or press [L] to review your Ledger.', 'hau');
   }
@@ -235,18 +387,22 @@ elTriptych.addEventListener('click', (e) => {
 document.getElementById('btn-skip-triptych').addEventListener('click', finishTriptych);
 
 // ============================================================================
-// MODALS: ARTIFACT, DIALOGUE, KEYPAD, LEDGER, SETTINGS
+// MODALS: ARTIFACT, VOICED DIALOGUE, KEYPAD, LEDGER, FULL SETTINGS
 // ============================================================================
 function openModal(el) {
+  if (el === elSettingsModal) state.previousModeBeforeSettings = state.mode;
   state.mode = 'modal';
   if (document.pointerLockElement) document.exitPointerLock();
   el.classList.remove('hidden');
 }
+
 function closeAllModals() {
+  voices.stop();
+  const wasSettings = !elSettingsModal.classList.contains('hidden');
   [elDlgModal, elArtModal, elKeyModal, elLedgerModal, elSettingsModal].forEach(m => m.classList.add('hidden'));
   if (state.mode === 'modal') {
-    state.mode = 'playing';
-    updateObjective();
+    state.mode = wasSettings ? state.previousModeBeforeSettings : 'playing';
+    if (state.mode === 'playing') updateObjective();
   }
 }
 
@@ -256,7 +412,7 @@ function showArtifact(artifactId) {
   const isNew = !state.collectedArtifacts.has(artifactId);
   state.collectedArtifacts.add(artifactId);
   if (artifactId === 'whetstone_proto') state.flags.quest_unit2b = true;
-  if (artifactId === 'mercy_bleed_log') state.flags.quest_brownout = true;
+  if (artifactId === 'brownout_telemetry') state.flags.quest_brownout = true;
   if (artifactId === 'clara_margins') state.flags.quest_margins = true;
 
   document.getElementById('art-cat').textContent = art.category;
@@ -296,6 +452,11 @@ function renderDialogueNode(dlg, nodeId) {
   document.getElementById('dlg-meta').textContent = dlg.meta;
   document.getElementById('dlg-text').textContent = node.text;
 
+  // Speak NPC voice line automatically!
+  state.lastSpokenText = node.text;
+  state.lastSpokenProfile = dlg.voice || 'chorus';
+  voices.speak(node.text, state.lastSpokenProfile);
+
   const choicesEl = document.getElementById('dlg-choices');
   choicesEl.innerHTML = '';
   node.choices.forEach(ch => {
@@ -310,6 +471,10 @@ function renderDialogueNode(dlg, nodeId) {
     choicesEl.appendChild(btn);
   });
 }
+
+document.getElementById('btn-replay-voice').addEventListener('click', () => {
+  if (state.lastSpokenText) voices.speak(state.lastSpokenText, state.lastSpokenProfile);
+});
 
 // UNIT 2B KEYPAD (Code: 1147)
 const keypadGrid = document.getElementById('keypad-grid');
@@ -327,12 +492,11 @@ function openKeypad() {
   }
   state.keypadInput = '';
   updateKeypadDisplay();
-  document.getElementById('keypad-msg').textContent = 'Enter 4-digit Directorate override code (check Jonas\'s 2057 conduit & the hallway notice board).';
+  document.getElementById('keypad-msg').textContent = "Enter 4-digit Directorate override code (check Jonas's 2057 conduit & the hallway notice board).";
   openModal(elKeyModal);
 }
 function updateKeypadDisplay() {
-  const chars = state.keypadInput.padEnd(4, '_').split('').join(' ');
-  document.getElementById('keypad-display').textContent = chars;
+  document.getElementById('keypad-display').textContent = state.keypadInput.padEnd(4, '_').split('').join(' ');
 }
 function handleKeypadKey(k) {
   if (k === 'CLR') {
@@ -342,7 +506,6 @@ function handleKeypadKey(k) {
     if (state.keypadInput === '1147') {
       sound.playKeypadBeep(true);
       state.flags.unit2b_open = true;
-      // Slide open Unit 2B door and remove collider
       world.dynamic.unit2bDoor.position.z += 1.75;
       world.dynamic.unit2bSeal.visible = false;
       const idx = world.colliders.indexOf(world.dynamic.unit2bCollider);
@@ -367,8 +530,8 @@ function openLedger() {
   const qEl = document.getElementById('ledger-quests');
   const quests = [
     { name: 'UNIT 2B: SEALED ARCHITECT', done: !!state.flags.quest_unit2b },
-    { name: 'BROWNOUT BLEED: MERCY-AI', done: !!state.flags.quest_brownout },
-    { name: 'CLARA\'S MARGIN NOTES', done: !!state.flags.quest_margins }
+    { name: 'BROWNOUT TELEMETRY: GRID 04', done: !!state.flags.quest_brownout },
+    { name: "CLARA'S MARGIN NOTES", done: !!state.flags.quest_margins }
   ];
   qEl.innerHTML = quests.map(q =>
     `<div class="quest-chip ${q.done ? 'done' : ''}">${q.done ? '✓ ' : '○ '}${q.name}</div>`
@@ -419,14 +582,14 @@ function triggerInteract(item) {
     world.dynamic.wineGlassMesh.visible = false;
     adjustSync(1.2, 'Biometrics calmed by apathic wine');
     updateArchitectUI();
-    pushEcho('A dull, velvety warmth settles behind your eyes. Echo biometrics stabilized—but your Architect\'s Eye is fogged for tonight.', '');
+    pushEcho("A dull, velvety warmth settles behind your eyes. Echo biometrics stabilized—but your Architect's Eye is fogged for tonight.", '');
   } else if (item.type === 'kiosk') {
     state.kioskUses++;
     sound.playKeypadBeep(true);
     adjustSync(2.2, `Civic Micro-Task #40${state.kioskUses + 1} verified at Kiosk CRM-114`);
   } else if (item.type === 'brownout_terminal') {
     if (state.brownoutActive || state.flags.quest_brownout) {
-      showArtifact('mercy_bleed_log');
+      showArtifact('brownout_telemetry');
     } else {
       sound.playKeypadBeep(false);
       pushEcho('UTILITY JUNCTION LOCKED: Directorate encryption active. Wait for the streetlamps to dip during a municipal brownout.', 'warn');
@@ -440,15 +603,73 @@ function triggerInteract(item) {
       pushEcho('You sit for a moment, listening to the rain. Nothing new to read yet—head out into the Old District.', '');
       return;
     }
-    // NIGHT 1 CLIMAX — HAU-734's silent 0.04s packet drop!
     sound.playHauGlitch();
-    pushEcho('ECHO TELEMETRY // NIGHTLY UPLOAD ... [PACKET DROPPED: 0.04s — TITLE REDACTED BY LOCAL SUB-PROCESS]', 'hau');
+    pushEcho('ECHO TELEMETRY // NIGHTLY UPLOAD ... [PACKET DROPPED: 0.04s — LOG VARIANCE IGNORED]', 'hau');
     setTimeout(() => startTriptych('ending'), 1400);
   }
 }
 
 // ============================================================================
-// INPUT & FIRST-PERSON CONTROLLER
+// SETTINGS UI WIRING
+// ============================================================================
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+  });
+});
+
+document.querySelectorAll('#title-presets button, #pause-presets button').forEach(btn => {
+  btn.addEventListener('click', () => selectPreset(btn.dataset.preset));
+});
+
+document.getElementById('opt-res').addEventListener('input', e => { config.resScale = parseFloat(e.target.value); applyConfig(); });
+document.getElementById('opt-bloom').addEventListener('change', e => { config.bloom = e.target.checked; applyConfig(); });
+document.getElementById('opt-shadows').addEventListener('change', e => { config.shadows = e.target.checked; applyConfig(); });
+document.getElementById('opt-puddles').addEventListener('change', e => { config.puddles = e.target.checked; applyConfig(); });
+document.getElementById('opt-volumetric').addEventListener('change', e => { config.volumetric = e.target.checked; applyConfig(); });
+document.getElementById('opt-grain').addEventListener('change', e => { config.grain = e.target.checked; applyConfig(); });
+document.getElementById('opt-fps').addEventListener('change', e => { config.showFps = e.target.checked; applyConfig(); });
+
+document.getElementById('opt-cam-mode').addEventListener('change', e => { config.camMode = e.target.value; applyConfig(); });
+document.getElementById('opt-shoulder').addEventListener('change', e => { config.shoulder = e.target.value; applyConfig(); });
+document.getElementById('opt-invert-y').addEventListener('change', e => { config.invertY = e.target.checked; applyConfig(); });
+document.getElementById('opt-invert-x').addEventListener('change', e => { config.invertX = e.target.checked; applyConfig(); });
+document.getElementById('opt-sens').addEventListener('input', e => { config.sensitivity = parseFloat(e.target.value); applyConfig(); });
+document.getElementById('opt-fov').addEventListener('input', e => { config.fov = parseInt(e.target.value, 10); applyConfig(); });
+document.getElementById('opt-bob').addEventListener('change', e => { config.headBob = e.target.checked; applyConfig(); });
+
+document.getElementById('opt-vol-master').addEventListener('input', e => { config.volMaster = parseFloat(e.target.value); applyConfig(); });
+document.getElementById('opt-vol-amb').addEventListener('input', e => { config.volAmb = parseFloat(e.target.value); applyConfig(); });
+document.getElementById('opt-vol-music').addEventListener('input', e => { config.volMusic = parseFloat(e.target.value); applyConfig(); });
+document.getElementById('opt-vol-voice').addEventListener('input', e => { config.volVoice = parseFloat(e.target.value); applyConfig(); });
+document.getElementById('opt-voice-on').addEventListener('change', e => { config.voiceEnabled = e.target.checked; applyConfig(); });
+
+document.getElementById('opt-ost-file').addEventListener('change', e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  sound.loadCustomTrack(file);
+  document.getElementById('ost-status').textContent = `Active Custom Score: ${file.name}`;
+});
+document.getElementById('btn-ost-reset').addEventListener('click', () => {
+  sound.clearCustomTrack();
+  document.getElementById('ost-status').textContent = 'Active: Built-In Analog Synth Score';
+});
+
+document.getElementById('btn-start').addEventListener('click', () => {
+  sound.init();
+  startTriptych('opening');
+});
+document.getElementById('btn-title-settings').addEventListener('click', () => openModal(elSettingsModal));
+document.getElementById('btn-close-artifact').addEventListener('click', closeAllModals);
+document.getElementById('btn-close-keypad').addEventListener('click', closeAllModals);
+document.getElementById('btn-close-ledger').addEventListener('click', closeAllModals);
+document.getElementById('btn-resume').addEventListener('click', closeAllModals);
+
+// ============================================================================
+// INPUT, INVERTED MOUSE & 1ST/3RD PERSON CONTROLS
 // ============================================================================
 const keys = {};
 window.addEventListener('keydown', (e) => {
@@ -471,9 +692,17 @@ window.addEventListener('keydown', (e) => {
 
   if (e.code === 'KeyE' && focusedInteractable) {
     triggerInteract(focusedInteractable);
+  } else if (e.code === 'KeyV') {
+    config.camMode = config.camMode === 'first' ? 'third' : 'first';
+    applyConfig();
+  } else if (e.code === 'KeyC') {
+    const order = ['right', 'center', 'left'];
+    config.shoulder = order[(order.indexOf(config.shoulder) + 1) % order.length];
+    if (config.camMode !== 'third') config.camMode = 'third';
+    applyConfig();
   } else if (e.code === 'KeyF') {
     if (state.drankWine) {
-      pushEcho('Apathic wine has dulled your Architect\'s Eye for tonight.', '');
+      pushEcho("Apathic wine has dulled your Architect's Eye for tonight.", '');
     } else {
       state.architectEye = !state.architectEye;
       sound.playEchoChime(false);
@@ -514,46 +743,30 @@ document.addEventListener('pointerlockchange', () => {
 
 document.addEventListener('mousemove', (e) => {
   if (state.mode !== 'playing') return;
+  const xSign = config.invertX ? -1 : 1;
+  const ySign = config.invertY ? -1 : 1;
   if (document.pointerLockElement === canvas) {
     if (performance.now() < lockGraceUntil) return;
     const dx = Math.max(-55, Math.min(55, e.movementX));
     const dy = Math.max(-55, Math.min(55, e.movementY));
-    state.yaw -= dx * 0.0022;
-    state.pitch = Math.max(-0.85, Math.min(0.85, state.pitch - dy * 0.0022));
+    state.yaw -= dx * 0.0022 * config.sensitivity * xSign;
+    state.pitch = Math.max(-0.85, Math.min(0.85, state.pitch - dy * 0.0022 * config.sensitivity * ySign));
   } else if (isDragging) {
     const dx = Math.max(-60, Math.min(60, e.clientX - lastMouseX));
     const dy = Math.max(-60, Math.min(60, e.clientY - lastMouseY));
     lastMouseX = e.clientX;
     lastMouseY = e.clientY;
-    state.yaw -= dx * 0.0032;
-    state.pitch = Math.max(-0.85, Math.min(0.85, state.pitch - dy * 0.0032));
+    state.yaw -= dx * 0.0032 * config.sensitivity * xSign;
+    state.pitch = Math.max(-0.85, Math.min(0.85, state.pitch - dy * 0.0032 * config.sensitivity * ySign));
   }
-});
-
-// UI Buttons
-document.querySelectorAll('#title-presets button, #pause-presets button').forEach(btn => {
-  btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
-});
-document.getElementById('btn-start').addEventListener('click', () => {
-  sound.init();
-  startTriptych('opening');
-});
-document.getElementById('btn-close-artifact').addEventListener('click', closeAllModals);
-document.getElementById('btn-close-keypad').addEventListener('click', closeAllModals);
-document.getElementById('btn-close-ledger').addEventListener('click', closeAllModals);
-document.getElementById('btn-resume').addEventListener('click', closeAllModals);
-document.getElementById('btn-toggle-audio').addEventListener('click', (e) => {
-  sound.setMuted(!sound.muted);
-  e.target.textContent = `AUDIO: ${sound.muted ? 'OFF' : 'ON'}`;
 });
 
 // ============================================================================
 // COLLISION & ZONE DETECTION
 // ============================================================================
-function canMoveTo(nx, nz) {
-  const r = 0.36;
+function canMoveTo(nx, nz, radius = 0.36) {
   for (const c of world.colliders) {
-    if (nx + r > c.minX && nx - r < c.maxX && nz + r > c.minZ && nz - r < c.maxZ) {
+    if (nx + radius > c.minX && nx - radius < c.maxX && nz + radius > c.minZ && nz - radius < c.maxZ) {
       return false;
     }
   }
@@ -571,14 +784,26 @@ function detectZone(x, z) {
 // ============================================================================
 // MAIN ANIMATION LOOP
 // ============================================================================
+applyConfig();
 let lastTime = performance.now();
 let elapsed = 0;
+let fpsFrames = 0;
+let fpsTimer = 0;
 
 function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
   elapsed += dt;
+
+  // Live FPS Counter
+  fpsFrames++;
+  fpsTimer += dt;
+  if (fpsTimer >= 0.5) {
+    elFps.textContent = `${Math.round(fpsFrames / fpsTimer)} FPS`;
+    fpsFrames = 0;
+    fpsTimer = 0;
+  }
 
   // Animate 3D rain streaks
   if (world.dynamic.rainGeo) {
@@ -591,12 +816,11 @@ function animate(now) {
     pos.needsUpdate = true;
   }
 
-  // Subtle Zephyr beacon pulse
   if (world.dynamic.zephyrBeacon) {
-    world.dynamic.zephyrBeacon.intensity = 26 + Math.sin(elapsed * 0.9) * 4;
+    world.dynamic.zephyrBeacon.intensity = 32 + Math.sin(elapsed * 0.9) * 5;
   }
 
-  // City Brownout Cycle (every 30s, dips for 9s)
+  // City Brownout Cycle (every 32s, dips for 9s)
   if (state.mode === 'playing') {
     state.brownoutClock += dt;
     const cycle = state.brownoutClock % 32;
@@ -614,10 +838,10 @@ function animate(now) {
     const dimFactor = state.brownoutActive ? (0.28 + Math.random() * 0.14) : 1.0;
     for (const sl of world.dynamic.streetLights) {
       sl.light.intensity = sl.baseIntensity * dimFactor;
-      sl.cone.material.opacity = 0.075 * dimFactor;
+      sl.cone.material.opacity = 0.085 * dimFactor;
     }
     if (world.dynamic.utilityLight) {
-      world.dynamic.utilityLight.intensity = state.brownoutActive ? (3.5 + Math.sin(elapsed * 16) * 1.5) : 0.35;
+      world.dynamic.utilityLight.intensity = state.brownoutActive ? (4.0 + Math.sin(elapsed * 16) * 1.5) : 0.45;
     }
   }
 
@@ -627,11 +851,13 @@ function animate(now) {
     const facingSouth = Math.cos(elapsed * 0.34) >= 0;
     world.dynamic.harmonizer.position.set(-1.5, 0, hz);
     world.dynamic.harmonizer.rotation.y = facingSouth ? 0 : Math.PI;
+    if (world.dynamic.harmonizerLimbs) {
+      const swing = Math.sin(elapsed * 4.5) * 0.35;
+      world.dynamic.harmonizerLimbs.legL.rotation.x = swing;
+      world.dynamic.harmonizerLimbs.legR.rotation.x = -swing;
+    }
+    world.dynamic.harmonizerCone.material.opacity = state.brownoutActive ? 0.025 : 0.12;
 
-    const coneOpacity = state.brownoutActive ? 0.025 : 0.11;
-    world.dynamic.harmonizerCone.material.opacity = coneOpacity;
-
-    // Check if player walks directly into Harmonizer scan cone while not in brownout
     if (state.mode === 'playing' && !state.brownoutActive && state.currentZone === 'street') {
       state.harmonizerAlertCooldown = Math.max(0, state.harmonizerAlertCooldown - dt);
       const dx = state.playerPos.x - (-1.5);
@@ -647,24 +873,26 @@ function animate(now) {
   // Highlight 2057 Walnut Service Conduit during Opening Triptych OR Architect's Eye
   if (world.dynamic.conduitGlow) {
     const showHint = (state.mode === 'triptych' && state.triptychId === 'opening') || state.architectEye;
-    world.dynamic.conduitGlow.intensity = showHint ? (2.6 + Math.sin(elapsed * 4) * 0.8) : 0;
+    world.dynamic.conduitGlow.intensity = showHint ? (3.2 + Math.sin(elapsed * 4) * 0.8) : 0;
   }
 
   // Camera & Movement by Mode
   if (state.mode === 'title') {
+    world.dynamic.jonasAvatar.visible = false;
     camera.position.set(Math.sin(elapsed * 0.18) * 0.6, 1.72, 1.6);
     camera.lookAt(-0.4, 1.85, -14);
   } else if (state.mode === 'triptych') {
-    // Slow-motion live horizontal drift across Jonas's apartment (Past -> Present)
+    world.dynamic.jonasAvatar.visible = false;
     const drift = Math.sin(elapsed * 0.25) * 1.1;
     camera.position.set(1.2 - drift, 1.68, 2.3);
     camera.lookAt(0.4 - drift * 0.4, 1.65, -8);
   } else if (state.mode === 'playing') {
-    // Keyboard look fallback (Arrow keys)
-    if (keys['ArrowLeft']) state.yaw += 1.75 * dt;
-    if (keys['ArrowRight']) state.yaw -= 1.75 * dt;
-    if (keys['ArrowUp']) state.pitch = Math.min(1.2, state.pitch + 1.2 * dt);
-    if (keys['ArrowDown']) state.pitch = Math.max(-1.2, state.pitch - 1.2 * dt);
+    const xSign = config.invertX ? -1 : 1;
+    const ySign = config.invertY ? -1 : 1;
+    if (keys['ArrowLeft']) state.yaw += 1.75 * dt * config.sensitivity * xSign;
+    if (keys['ArrowRight']) state.yaw -= 1.75 * dt * config.sensitivity * xSign;
+    if (keys['ArrowUp']) state.pitch = Math.max(-0.85, Math.min(0.85, state.pitch + 1.2 * dt * config.sensitivity * ySign));
+    if (keys['ArrowDown']) state.pitch = Math.max(-0.85, Math.min(0.85, state.pitch - 1.2 * dt * config.sensitivity * ySign));
 
     const forward = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
     const right = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
@@ -674,7 +902,7 @@ function animate(now) {
     if (keys['KeyD']) move.add(right);
     if (keys['KeyA']) move.sub(right);
 
-    const speed = keys['ShiftLeft'] ? 4.8 : 3.2;
+    const speed = keys['ShiftLeft'] ? 4.9 : 3.2;
     let moving = false;
     if (move.lengthSq() > 0.001) {
       move.normalize().multiplyScalar(speed * dt);
@@ -684,7 +912,7 @@ function animate(now) {
       if (canMoveTo(state.playerPos.x, nz)) { state.playerPos.z = nz; moving = true; }
     }
 
-    // Zone detection & dynamic rain muffling + shop bell!
+    // Zone detection & dynamic rain muffling + shop bell
     const zInfo = detectZone(state.playerPos.x, state.playerPos.z);
     if (zInfo.id !== state.currentZone) {
       const prev = state.currentZone;
@@ -700,7 +928,6 @@ function animate(now) {
       }
     }
 
-    // Material-aware footsteps & subtle head-bob
     if (moving) {
       sound.stepTimer += dt;
       if (sound.stepTimer > 0.44) {
@@ -708,21 +935,53 @@ function animate(now) {
         sound.playFootstep(zInfo.surface);
       }
     }
-    const bob = moving ? Math.sin(elapsed * 9.5) * 0.032 : 0;
-    camera.position.set(state.playerPos.x, 1.65 + bob, state.playerPos.z);
-    camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
 
-    // Find closest looked-at interactable
+    // Update Jonas 3rd-Person Avatar & Camera (1st-Person OR Over-the-Shoulder 3rd-Person)
+    const isThird = config.camMode === 'third';
+    world.dynamic.jonasAvatar.visible = isThird;
+    world.dynamic.jonasAvatar.position.set(state.playerPos.x, 0, state.playerPos.z);
+    world.dynamic.jonasAvatar.rotation.y = state.yaw + Math.PI;
+    if (isThird && world.dynamic.jonasLimbs) {
+      const swing = moving ? Math.sin(elapsed * 9.5) * 0.42 : 0;
+      world.dynamic.jonasLimbs.legL.rotation.x = swing;
+      world.dynamic.jonasLimbs.legR.rotation.x = -swing;
+      world.dynamic.jonasLimbs.armL.rotation.x = -swing * 0.6;
+      world.dynamic.jonasLimbs.armR.rotation.x = swing * 0.6;
+    }
+
+    if (isThird) {
+      const shoulderOffset = config.shoulder === 'right' ? 0.62 : (config.shoulder === 'left' ? -0.62 : 0.0);
+      const backDist = 2.35;
+      // Gently pull camera forward if a wall is directly behind Jonas
+      let safeDist = backDist;
+      for (let step = 0.4; step <= backDist; step += 0.25) {
+        const tx = state.playerPos.x - forward.x * step + right.x * shoulderOffset;
+        const tz = state.playerPos.z - forward.z * step + right.z * shoulderOffset;
+        if (!canMoveTo(tx, tz, 0.22)) { safeDist = Math.max(0.55, step - 0.3); break; }
+      }
+      const camX = state.playerPos.x - forward.x * safeDist + right.x * shoulderOffset;
+      const camZ = state.playerPos.z - forward.z * safeDist + right.z * shoulderOffset;
+      const camY = Math.max(0.95, Math.min(3.15, 1.88 - Math.sin(state.pitch) * 1.1));
+      camera.position.set(camX, camY, camZ);
+      camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
+    } else {
+      const bob = (moving && config.headBob) ? Math.sin(elapsed * 9.5) * 0.032 : 0;
+      camera.position.set(state.playerPos.x, 1.65 + bob, state.playerPos.z);
+      camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
+    }
+
+    // Closest looked-at interactable (measured from Jonas's body so 3rd-person interacts smoothly!)
     const camDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const origin = new THREE.Vector3(state.playerPos.x, 1.55, state.playerPos.z);
     let best = null;
     let bestScore = Infinity;
     for (const item of world.interactables) {
       if (item.mesh && !item.mesh.visible) continue;
-      const dist = camera.position.distanceTo(item.pos);
-      if (dist > item.radius) continue;
+      const dist = origin.distanceTo(item.pos);
+      if (dist > item.radius + (isThird ? 0.6 : 0)) continue;
       const toItem = item.pos.clone().sub(camera.position).normalize();
       const dot = camDir.dot(toItem);
-      if (dot > 0.62) {
+      if (dot > 0.58) {
         const score = dist * (1.2 - dot);
         if (score < bestScore) { bestScore = score; best = item; }
       }
@@ -738,7 +997,7 @@ function animate(now) {
     }
   }
 
-  renderer.render(scene, camera);
+  composer.render();
 }
 
 requestAnimationFrame(animate);
