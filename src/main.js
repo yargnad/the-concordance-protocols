@@ -814,7 +814,12 @@ function renderChapterList() {
   const el = document.getElementById('chapter-jump-list');
   if (!el) return;
   const chapters = [
-    { id: 'act1_night1', label: 'Act I · Night 1 — Baseline 88.9% (Old District)', ready: true }
+    { id: 'act1_night1', label: 'Act I · Night 1 — Baseline 88.9% (Old District)' },
+    { id: 'act1_night2', label: 'Act I · Night 2 — The Unseen Guardian (Clara / Dark Side / Fight HAU)' },
+    { id: 'act1_night3', label: 'Act I · Night 3 — The Shroud & Bainbridge Audit (The Puppet Feed)' },
+    { id: 'act1_mercy',  label: 'Act I Climax — Mercy-AI Blackout Triage (MERCY_GEN_SUB04)' },
+    { id: 'act2_thorne', label: 'Act II — Marcus Thorne in Zephyr Tower Floor 88 & Kaelen Tapes' },
+    { id: 'act3_chorus', label: 'Act III — The Chorus Protocol (WarGames Logic-Lock & 4th Panel)' }
   ];
   el.innerHTML = '';
   chapters.forEach(ch => {
@@ -824,9 +829,25 @@ function renderChapterList() {
     btn.addEventListener('click', () => {
       closeAllModals();
       sound.init();
-      state.playerPos.set(0.4, 1.65, 1.8);
-      state.yaw = 0.05;
-      startTriptych('opening');
+      if (ch.id === 'act1_night1') {
+        state.playerPos.set(0.4, 1.65, 1.8); state.yaw = 0.05;
+        startTriptych('opening');
+      } else if (ch.id === 'act1_night2') {
+        state.flags.book_bought = true; state.flags.is_night2_or_3 = true;
+        state.playerPos.set(0.4, 1.65, 1.8); state.yaw = 0.05;
+        startTriptych('night2_open');
+      } else if (ch.id === 'act1_night3') {
+        state.flags.book_bought = true; state.flags.is_night2_or_3 = true; state.flags.is_night3 = true;
+        state.playerPos.set(-5.0, 1.65, 42.0); state.yaw = Math.PI / 2;
+        startTriptych('night3_open');
+      } else if (ch.id === 'act1_mercy') {
+        state.mode = 'modal';
+        interludes.runMercyTriage((o) => { state.flags.mercy_outcome = o; startTriptych('act2_open'); });
+      } else if (ch.id === 'act2_thorne') {
+        startTriptych('act2_open');
+      } else if (ch.id === 'act3_chorus') {
+        startTriptych('act3_open');
+      }
     });
     el.appendChild(btn);
   });
