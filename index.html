@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%230a0d11'/><rect x='6' y='6' width='20' height='20' fill='none' stroke='%23f0b86e' stroke-width='2'/></svg>" />
+  <title>The Concordance Protocols — Episode I: Baseline 88.9%</title>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Subtle cinematic vignette & film grain -->
+  <div id="vignette"></div>
+
+  <!-- TITLE SCREEN -->
+  <div id="title-screen" class="overlay active">
+    <div class="title-card">
+      <div class="eyebrow">THE CONCORDANCE PROTOCOLS · VERTICAL SLICE</div>
+      <h1>BASELINE 88.9%</h1>
+      <p class="subtitle">Episode I · Night 1 — <em>"The Cage has the answers. The Key has the questions."</em></p>
+
+      <div class="preset-row">
+        <span class="preset-label">HARDWARE PRESET</span>
+        <div class="preset-buttons" id="title-presets">
+          <button data-preset="low">LOW</button>
+          <button data-preset="medium">MEDIUM</button>
+          <button data-preset="high" class="selected">HIGH</button>
+          <button data-preset="ultra">ULTRA</button>
+        </div>
+      </div>
+
+      <div class="title-actions">
+        <button id="btn-start" class="primary-btn">BEGIN NIGHT I</button>
+      </div>
+
+      <div class="controls-hint">
+        <span><b>WASD</b> Move</span>
+        <span><b>Mouse / Arrows</b> Look</span>
+        <span><b>E</b> Interact</span>
+        <span><b>F</b> Architect's Eye</span>
+        <span><b>L</b> Personal Ledger</span>
+        <span><b>P / Esc</b> Settings</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE 3D TRIPTYCH CUTSCENE OVERLAY -->
+  <div id="triptych-overlay" class="overlay">
+    <div class="triptych-grid">
+      <div class="t-panel t-present">
+        <div class="t-tag"><span class="t-era" id="t-era-0">PRESENT // 2077</span><span class="t-lbl" id="t-lbl-0">SYNC 88.9%</span></div>
+      </div>
+      <div class="t-panel t-liminal">
+        <div class="t-tag"><span class="t-era" id="t-era-1">LIMINAL // 2068</span><span class="t-lbl" id="t-lbl-1">THE LONG DRIFT</span></div>
+      </div>
+      <div class="t-panel t-past">
+        <div class="t-tag"><span class="t-era" id="t-era-2">PAST // 2057</span><span class="t-lbl" id="t-lbl-2">TEAM HYBRID</span></div>
+      </div>
+    </div>
+    <div class="chorus-bar">
+      <div class="chorus-header">
+        <span class="chorus-badge" id="t-title">THE CHORUS // MEMORY ARCHIVE</span>
+        <button id="btn-skip-triptych" class="ghost-btn">SKIP</button>
+      </div>
+      <p id="chorus-text"></p>
+      <div class="chorus-prompt" id="chorus-next-hint">CLICK OR PRESS [SPACE] TO CONTINUE</div>
+    </div>
+  </div>
+
+  <!-- IN-GAME DIEGETIC ECHO HUD -->
+  <div id="hud">
+    <div class="hud-top-left">
+      <div class="zone-tag" id="hud-zone">JONAS'S APARTMENT · 3F</div>
+      <div class="objective-box">
+        <div class="obj-label">CURRENT THREAD</div>
+        <div class="obj-text" id="hud-objective">Leave for your 20:30 date with Elara in the Old District.</div>
+      </div>
+      <div id="brownout-banner" class="brownout-banner hidden">⚡ MUNICIPAL VOLTAGE DROP — DIAGNOSTIC PORTS UNENCRYPTED</div>
+    </div>
+
+    <div class="hud-top-right">
+      <div class="sync-card" id="sync-card">
+        <div class="sync-row">
+          <span class="sync-label">ECHO // SYNC SCORE</span>
+          <span class="sync-val" id="hud-sync">88.9%</span>
+        </div>
+        <div class="sync-bar-track">
+          <div class="sync-zone-mark" style="left:85%"></div>
+          <div class="sync-zone-mark" style="left:92%"></div>
+          <div class="sync-bar-fill" id="hud-sync-bar" style="width:88.9%"></div>
+        </div>
+        <div class="sync-status" id="hud-sync-status">TOLERANCE BAND: 85.0% — 92.0%</div>
+      </div>
+      <div class="hud-pills">
+        <span class="pill" id="pill-architect">[F] ARCHITECT'S EYE: OFF</span>
+        <span class="pill" id="pill-ledger">[L] LEDGER (0/11)</span>
+      </div>
+    </div>
+
+    <div class="reticle" id="reticle"></div>
+
+    <div id="interact-prompt" class="interact-prompt hidden">
+      <div class="ip-title" id="ip-title">OBJECT</div>
+      <div class="ip-sub" id="ip-sub">[E] Interact</div>
+    </div>
+
+    <div class="echo-feed" id="echo-feed"></div>
+
+    <div id="click-to-look" class="click-to-look hidden">DRAG TO LOOK · DOUBLE-CLICK TO LOCK MOUSE · OR ARROW KEYS</div>
+  </div>
+
+  <!-- DIALOGUE MODAL -->
+  <div id="dialogue-modal" class="modal hidden">
+    <div class="modal-card dialogue-card">
+      <div class="modal-eyebrow" id="dlg-meta">SYNC 94.2%</div>
+      <h2 id="dlg-speaker">ELARA V.</h2>
+      <p id="dlg-text" class="dlg-body"></p>
+      <div id="dlg-choices" class="dlg-choices"></div>
+    </div>
+  </div>
+
+  <!-- ARTIFACT READER MODAL -->
+  <div id="artifact-modal" class="modal hidden">
+    <div class="modal-card artifact-card">
+      <div class="modal-eyebrow" id="art-cat">CLASSIFIED ARTIFACT</div>
+      <h2 id="art-title">TITLE</h2>
+      <div class="art-loc" id="art-loc">LOCATION</div>
+      <pre id="art-body" class="art-body"></pre>
+      <div class="modal-footer">
+        <button id="btn-close-artifact" class="primary-btn">LOG TO LEDGER & CLOSE [E / ESC]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- UNIT 2B KEYPAD MODAL -->
+  <div id="keypad-modal" class="modal hidden">
+    <div class="modal-card keypad-card">
+      <div class="modal-eyebrow">CONCORDANCE DIRECTORATE SEAL // UNIT 2B</div>
+      <h2>4-DIGIT OVERRIDE KEYPAD</h2>
+      <div class="keypad-display" id="keypad-display">_ _ _ _</div>
+      <div class="keypad-grid" id="keypad-grid"></div>
+      <div class="keypad-msg" id="keypad-msg">Clues lie in Jonas's 2057 records and the Building 04 notice board.</div>
+      <div class="modal-footer">
+        <button id="btn-close-keypad" class="ghost-btn">STEP BACK [ESC]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PERSONAL LEDGER MODAL -->
+  <div id="ledger-modal" class="modal hidden">
+    <div class="modal-card ledger-card">
+      <div class="modal-header-row">
+        <div>
+          <div class="modal-eyebrow">JONAS K. // ANALOG PERSONAL LEDGER</div>
+          <h2>FOUND OBJECTS & HIDDEN THREADS</h2>
+        </div>
+        <button id="btn-close-ledger" class="ghost-btn">CLOSE [L / ESC]</button>
+      </div>
+      <div class="ledger-quests" id="ledger-quests"></div>
+      <div class="ledger-list" id="ledger-list"></div>
+    </div>
+  </div>
+
+  <!-- SETTINGS / PAUSE MODAL -->
+  <div id="settings-modal" class="modal hidden">
+    <div class="modal-card settings-card">
+      <div class="modal-eyebrow">SYSTEM // HARDWARE SCALABILITY</div>
+      <h2>PAUSED</h2>
+      <div class="preset-row">
+        <span class="preset-label">GRAPHICS QUALITY</span>
+        <div class="preset-buttons" id="pause-presets">
+          <button data-preset="low">LOW</button>
+          <button data-preset="medium">MEDIUM</button>
+          <button data-preset="high">HIGH</button>
+          <button data-preset="ultra">ULTRA</button>
+        </div>
+      </div>
+      <div class="settings-actions">
+        <button id="btn-toggle-audio" class="ghost-btn">AUDIO: ON</button>
+        <button id="btn-resume" class="primary-btn">RESUME</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
