@@ -24,7 +24,7 @@ const DEFAULT_CONFIG = {
   preset: 'high',
   resScale: 1.0,
   bloom: true,
-  smaa: true,
+  smaa: false,
   autoDrs: false,
   shadows: true,
   puddles: true,
@@ -47,32 +47,32 @@ const DEFAULT_CONFIG = {
 
 let config = { ...DEFAULT_CONFIG };
 try {
-  const saved = JSON.parse(localStorage.getItem('concordance_cfg_v2') || '{}');
+  const saved = JSON.parse(localStorage.getItem('concordance_cfg_v3') || '{}');
   config = { ...DEFAULT_CONFIG, ...saved };
 } catch (_) {}
 
 function saveConfig() {
-  try { localStorage.setItem('concordance_cfg_v2', JSON.stringify(config)); } catch (_) {}
+  try { localStorage.setItem('concordance_cfg_v3', JSON.stringify(config)); } catch (_) {}
 }
 
 const PRESETS = {
-  low:    { resScale: 0.6,  bloom: false, smaa: false, shadows: false, shadowSize: 256,  puddles: false, volumetric: false, grain: false, rainCount: 800,  bloomStrength: 0.0  },
-  medium: { resScale: 0.85, bloom: true,  smaa: false, shadows: true,  shadowSize: 512,  puddles: true,  volumetric: true,  grain: false, rainCount: 2000, bloomStrength: 0.32 },
-  high:   { resScale: 1.0,  bloom: true,  smaa: true,  shadows: true,  shadowSize: 1024, puddles: true,  volumetric: true,  grain: true,  rainCount: 3400, bloomStrength: 0.46 },
-  ultra:  { resScale: 1.4,  bloom: true,  smaa: true,  shadows: true,  shadowSize: 2048, puddles: true,  volumetric: true,  grain: true,  rainCount: 4500, bloomStrength: 0.58 }
+  low:    { resScale: 0.65, bloom: false, smaa: false, shadows: false, shadowSize: 256,  puddles: false, volumetric: false, grain: false, rainCount: 800,  bloomStrength: 0.0  },
+  medium: { resScale: 0.85, bloom: true,  smaa: false, shadows: true,  shadowSize: 512,  puddles: true,  volumetric: true,  grain: false, rainCount: 2000, bloomStrength: 0.30 },
+  high:   { resScale: 1.0,  bloom: true,  smaa: false, shadows: true,  shadowSize: 512,  puddles: true,  volumetric: true,  grain: true,  rainCount: 3000, bloomStrength: 0.42 },
+  ultra:  { resScale: 1.25, bloom: true,  smaa: true,  shadows: true,  shadowSize: 1024, puddles: true,  volumetric: true,  grain: true,  rainCount: 4500, bloomStrength: 0.54 }
 };
 
 // ============================================================================
-// RENDERER, POST-PROCESSING (UNREAL BLOOM + GLSL + SMAA) & ENVIRONMENT MAP
+// RENDERER, POST-PROCESSING (HALF-RES BLOOM + GLSL + NATIVE MSAA) & ENV MAP
 // ============================================================================
 const canvas = document.getElementById('game-canvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.info.autoReset = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.38;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#090d12');
@@ -85,8 +85,8 @@ camera.rotation.order = 'YXZ';
 const composer = new EffectComposer(renderer);
 const renderPass = new RenderPass(scene, camera);
 const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.46, 0.55, 0.72
+  new THREE.Vector2(Math.max(1, window.innerWidth >> 1), Math.max(1, window.innerHeight >> 1)),
+  0.42, 0.50, 0.74
 );
 const postPass = new ShaderPass(ConcordancePostShader);
 const smaaPass = new SMAAPass(window.innerWidth, window.innerHeight);
@@ -118,11 +118,13 @@ let activeDrsScale = config.resScale;
 
 function applyConfig(skipDrsReset = false) {
   if (!skipDrsReset) activeDrsScale = config.resScale;
-  const pr = Math.min(window.devicePixelRatio || 1, 2) * activeDrsScale;
+  // Cap Retina DPR to 1.25x so 4K MacBook Pro displays stay locked at 60+ FPS!
+  const pr = Math.min(window.devicePixelRatio || 1, 1.25) * activeDrsScale;
   renderer.setPixelRatio(pr);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   composer.setPixelRatio(pr);
   composer.setSize(window.innerWidth, window.innerHeight);
+  bloomPass.setSize(Math.max(1, window.innerWidth >> 1), Math.max(1, window.innerHeight >> 1));
 
   const p = PRESETS[config.preset] || PRESETS.high;
   bloomPass.enabled = config.bloom;
@@ -1279,16 +1281,49 @@ function animate(now) {
     }
   }
 
-  // Patrolling 3B-Model Harmonizer along 4th Street
+  // Animate Drifting Distant Aerial Traffic Beacons across the rainy north skyline
+  if (world.dynamic.skyTraffic && world.dynamic.skyTraffic.length) {
+    for (const tc of world.dynamic.skyTraffic) {
+      tc.x += tc.dir * tc.speed * dt;
+      if (tc.dir > 0 && tc.x > 48) tc.x = -48;
+      if (tc.dir < 0 && tc.x < -48) tc.x = 48;
+      tc.mesh.position.x = tc.x;
+    }
+  }
+
+  // Patrolling 3B-Model Harmonizer — Hovering R2-D2 x Matrix Sentinel ("Weeble-Wobble" Physics!)
   if (world.dynamic.harmonizer) {
-    const hz = 31 + Math.sin(elapsed * 0.34) * 9.5;
-    const facingSouth = Math.cos(elapsed * 0.34) >= 0;
-    world.dynamic.harmonizer.position.set(-1.5, 0, hz);
+    const phase = elapsed * 0.34;
+    const hz = 31 + Math.sin(phase) * 9.5;
+    const velZ = Math.cos(phase) * 9.5 * 0.34;
+    const facingSouth = velZ >= 0;
+    const hoverY = 0.24 + Math.sin(elapsed * 2.8) * 0.055;
+    state.harmWobble = Math.max(0, (state.harmWobble || 0) - dt * 1.4);
+
+    world.dynamic.harmonizer.position.set(-1.5, hoverY, hz);
     world.dynamic.harmonizer.rotation.y = facingSouth ? 0 : Math.PI;
-    if (world.dynamic.harmonizerLimbs) {
-      const swing = Math.sin(elapsed * 4.5) * 0.35;
-      world.dynamic.harmonizerLimbs.legL.rotation.x = swing;
-      world.dynamic.harmonizerLimbs.legR.rotation.x = -swing;
+    // Heavy-bottomed gyroscopic weeble-wobble: leans slightly into velocity + wobbles organically when bumped/turning
+    const leanPitch = Math.abs(velZ) * 0.032 + Math.sin(elapsed * 5.2) * (0.035 + state.harmWobble * 0.22);
+    const wobbleRoll = Math.cos(elapsed * 4.4) * (0.045 + state.harmWobble * 0.26);
+    world.dynamic.harmonizer.rotation.x = leanPitch;
+    world.dynamic.harmonizer.rotation.z = wobbleRoll;
+
+    // R2-D2 domed sensor head sweeps gently left/right
+    if (world.dynamic.harmonizerHead) {
+      world.dynamic.harmonizerHead.rotation.y = Math.sin(elapsed * 1.35) * 0.42;
+    }
+    // Pulsing magnetic repulsor thruster ring underneath
+    if (world.dynamic.harmonizerThruster) {
+      const th = 0.94 + Math.sin(elapsed * 12.0) * 0.08;
+      world.dynamic.harmonizerThruster.scale.set(th, th, 1);
+    }
+    // Articulated Matrix-Sentinel multi-jointed manipulator arms sway delicately
+    if (world.dynamic.harmonizerArms) {
+      const { armL, armR } = world.dynamic.harmonizerArms;
+      armL.root.rotation.x = Math.sin(elapsed * 2.2) * 0.14;
+      armL.elbow.rotation.x = Math.cos(elapsed * 3.1) * 0.18;
+      armR.root.rotation.x = Math.cos(elapsed * 2.2 + 0.8) * 0.14;
+      armR.elbow.rotation.x = Math.sin(elapsed * 3.1 + 0.8) * 0.18;
     }
     if (world.dynamic.harmonizerCone.material.uniforms) {
       world.dynamic.harmonizerCone.material.uniforms.uOpacity.value = state.brownoutActive ? 0.05 : 0.22;
@@ -1348,6 +1383,47 @@ function animate(now) {
       if (canMoveTo(state.playerPos.x, nz)) { state.playerPos.z = nz; moving = true; }
     }
     isPlayerMoving = moving;
+
+    // Solid Dynamic Circle-vs-Circle Collision & Physics Push-Out (Harmonizer, NPCs & Pedestrians!)
+    const dynBodies = [];
+    if (world.dynamic.harmonizer) {
+      dynBodies.push({ x: world.dynamic.harmonizer.position.x, z: world.dynamic.harmonizer.position.z, r: 0.68, isHarmonizer: true });
+    }
+    if (world.dynamic.elenaMesh) dynBodies.push({ x: world.dynamic.elenaMesh.position.x, z: world.dynamic.elenaMesh.position.z, r: 0.44 });
+    if (world.dynamic.claraMesh) dynBodies.push({ x: world.dynamic.claraMesh.position.x, z: world.dynamic.claraMesh.position.z, r: 0.44 });
+    if (world.dynamic.milesMesh) dynBodies.push({ x: world.dynamic.milesMesh.position.x, z: world.dynamic.milesMesh.position.z, r: 0.44 });
+    for (const p of world.dynamic.pedestrians) {
+      dynBodies.push({ x: p.group.position.x, z: p.group.position.z, r: 0.44 });
+    }
+    const playerR = 0.40;
+    for (const b of dynBodies) {
+      const dx = state.playerPos.x - b.x;
+      const dz = state.playerPos.z - b.z;
+      const distSq = dx * dx + dz * dz;
+      const minD = playerR + b.r;
+      if (distSq < minD * minD) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const overlap = minD - dist;
+        // Push player cleanly out along contact normal (or sideways if dead-center head-on)
+        let nx = dx / dist;
+        let nz = dz / dist;
+        if (Math.abs(nx) < 0.15 && b.isHarmonizer) { nx = dx >= 0 ? 0.85 : -0.85; }
+        const px = state.playerPos.x + nx * overlap;
+        const pz = state.playerPos.z + nz * overlap;
+        if (canMoveTo(px, pz)) {
+          state.playerPos.x = px;
+          state.playerPos.z = pz;
+        }
+        if (b.isHarmonizer) {
+          state.harmWobble = Math.min(1.0, (state.harmWobble || 0) + 0.65);
+          if (state.harmonizerAlertCooldown <= 0) {
+            state.harmonizerAlertCooldown = 4.5;
+            sound.playEchoChime(true);
+            adjustSync(-0.6, 'Physical contact with 3B-Model Harmonizer repulsor field');
+          }
+        }
+      }
+    }
 
     // Zone detection & dynamic rain muffling + shop bell
     const zInfo = detectZone(state.playerPos.x, state.playerPos.z);

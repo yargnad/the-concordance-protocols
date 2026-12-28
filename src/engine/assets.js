@@ -18,7 +18,7 @@ function loadGLTF(url) {
  * Uniformly scales an imported glTF model to a target real-world height (meters)
  * and grounds its bounding box bottom cleanly at y = 0.
  */
-function normalizeToHeight(root, targetHeight, yawOffset = 0) {
+function normalizeToHeight(root, targetHeight, yawOffset = 0, castShadow = true) {
   const wrapper = new THREE.Group();
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
@@ -38,7 +38,7 @@ function normalizeToHeight(root, targetHeight, yawOffset = 0) {
 
   root.traverse((obj) => {
     if (obj.isMesh) {
-      obj.castShadow = true;
+      obj.castShadow = castShadow;
       obj.receiveShadow = true;
       if (obj.material) {
         obj.material.envMapIntensity = 0.85;
@@ -101,59 +101,36 @@ function applyRelaxedStandingPose(root) {
 
 function hidePlaceholderChildren(group) {
   for (const child of group.children) {
-    // Keep lights & volumetric cones attached to the character group (e.g. Harmonizer scanner cone/light)
+    // Keep lights & volumetric cones attached to the character group
     if (child.isLight || child.userData?.keepOnUpgrade) continue;
     child.visible = false;
   }
 }
 
 /**
- * Asynchronously upgrades all placeholder characters & key interior/exterior props
- * with real high-poly UV-mapped CC0 glTF/GLB assets and skeletal AnimationMixers.
+ * Asynchronously upgrades human NPCs & key interior/exterior props with
+ * UV-mapped CC0 glTF/GLB assets and skeletal AnimationMixers (Harmonizer uses
+ * its custom sculpted hovering R2-D2 x Matrix Sentinel chassis in world.js).
  */
 export async function upgradeWorldWithGLTF(world, scene) {
   const animState = {
     mixers: [],
     jonas: null,
-    harmonizer: null,
     pedestrians: [],
     npcs: [], // { group, bones, baseY, phase }
     loadedCount: 0,
-    totalCount: 15
+    totalCount: 14
   };
 
-  // 1. Load & swap Rigged Skeletal Characters (Soldier, CesiumMan, Michelle)
+  // 1. Load & swap Rigged Skeletal Human Characters (CesiumMan, Michelle)
   const charJobs = [
-    // 3B-Model Harmonizer -> Soldier.glb (68 bones, full PBR tactical armor + Walk/Idle animations!)
-    loadGLTF('./models/chars/soldier.glb').then((gltf) => {
-      if (!world.dynamic.harmonizer) return;
-      hidePlaceholderChildren(world.dynamic.harmonizer);
-      const clone = SkeletonUtils.clone(gltf.scene);
-      tintRigMaterials(clone, '#6a7888', -0.08); // dark matte slate Concordance tactical armor
-      const wrapped = normalizeToHeight(clone, 1.84, Math.PI);
-      world.dynamic.harmonizer.add(wrapped);
-
-      const mixer = new THREE.AnimationMixer(clone);
-      const walkClip = gltf.animations.find(a => a.name.toLowerCase().includes('walk')) || gltf.animations[0];
-      const idleClip = gltf.animations.find(a => a.name.toLowerCase().includes('idle'));
-      if (walkClip) {
-        const act = mixer.clipAction(walkClip);
-        act.timeScale = 0.92;
-        act.play();
-        animState.harmonizer = { mixer, walkAction: act, idleAction: idleClip ? mixer.clipAction(idleClip) : null };
-      }
-      animState.mixers.push(mixer);
-      animState.loadedCount++;
-    }).catch(e => console.warn('Soldier GLB load skipped:', e)),
-
-    // Jonas (3rd-person), Miles & Street Pedestrians -> CesiumMan.glb (UV-mapped jacket + walk cycle)
+    // Jonas (3rd-person), Miles & Street Pedestrians -> CesiumMan.glb
     loadGLTF('./models/chars/cesium_man.glb').then((gltf) => {
-      // Jonas 3rd-person playable avatar
       if (world.dynamic.jonasAvatar) {
         hidePlaceholderChildren(world.dynamic.jonasAvatar);
         const clone = SkeletonUtils.clone(gltf.scene);
-        tintRigMaterials(clone, '#5e6b78', 0.08); // muted dark slate-charcoal noir jacket
-        const wrapped = normalizeToHeight(clone, 1.80, 0);
+        tintRigMaterials(clone, '#5e6b78', 0.08);
+        const wrapped = normalizeToHeight(clone, 1.80, 0, true);
         world.dynamic.jonasAvatar.add(wrapped);
         const mixer = new THREE.AnimationMixer(clone);
         const walkClip = gltf.animations[0];
@@ -168,23 +145,21 @@ export async function upgradeWorldWithGLTF(world, scene) {
         animState.mixers.push(mixer);
       }
 
-      // Miles Bainbridge (warm tweed tint behind Bainbridge counter)
       if (world.dynamic.milesMesh) {
         hidePlaceholderChildren(world.dynamic.milesMesh);
         const clone = SkeletonUtils.clone(gltf.scene);
-        tintRigMaterials(clone, '#94826e', 0.12); // warm weathered tweed/brown
-        const wrapped = normalizeToHeight(clone, 1.78, 0);
+        tintRigMaterials(clone, '#94826e', 0.12);
+        const wrapped = normalizeToHeight(clone, 1.78, 0, false);
         world.dynamic.milesMesh.add(wrapped);
         animState.npcs.push({ group: world.dynamic.milesMesh, rig: wrapped, phase: 1.4 });
       }
 
-      // 4th Street Ambient Pedestrians
       for (let i = 0; i < world.dynamic.pedestrians.length; i++) {
         const ped = world.dynamic.pedestrians[i];
         hidePlaceholderChildren(ped.group);
         const clone = SkeletonUtils.clone(gltf.scene);
         tintRigMaterials(clone, i % 2 === 0 ? '#505c68' : '#6c6056', 0.1);
-        const wrapped = normalizeToHeight(clone, 1.76, 0);
+        const wrapped = normalizeToHeight(clone, 1.76, 0, false);
         ped.group.add(wrapped);
         const mixer = new THREE.AnimationMixer(clone);
         if (gltf.animations[0]) {
@@ -197,24 +172,22 @@ export async function upgradeWorldWithGLTF(world, scene) {
       animState.loadedCount++;
     }).catch(e => console.warn('CesiumMan GLB load skipped:', e)),
 
-    // Clara & Elena -> Michelle.glb (67 bones, realistic UV-mapped female humanoid)
+    // Clara & Elena -> Michelle.glb
     loadGLTF('./models/chars/michelle.glb').then((gltf) => {
-      // Clara Bainbridge (warm bookstore knit tones)
       if (world.dynamic.claraMesh) {
         hidePlaceholderChildren(world.dynamic.claraMesh);
         const clone = SkeletonUtils.clone(gltf.scene);
         tintRigMaterials(clone, '#b8a898', 0.08);
-        const wrapped = normalizeToHeight(clone, 1.68, 0);
+        const wrapped = normalizeToHeight(clone, 1.68, 0, false);
         const bones = applyRelaxedStandingPose(clone);
         world.dynamic.claraMesh.add(wrapped);
         animState.npcs.push({ group: world.dynamic.claraMesh, rig: wrapped, bones, phase: 0.2 });
       }
-      // Elena V. (cool pale Gattaca overcoat tones under overpass)
       if (world.dynamic.elenaMesh) {
         hidePlaceholderChildren(world.dynamic.elenaMesh);
         const clone = SkeletonUtils.clone(gltf.scene);
         tintRigMaterials(clone, '#8ea0b2', 0.05);
-        const wrapped = normalizeToHeight(clone, 1.72, 0);
+        const wrapped = normalizeToHeight(clone, 1.72, 0, false);
         const bones = applyRelaxedStandingPose(clone);
         world.dynamic.elenaMesh.add(wrapped);
         animState.npcs.push({ group: world.dynamic.elenaMesh, rig: wrapped, bones, phase: 2.7 });
@@ -223,27 +196,23 @@ export async function upgradeWorldWithGLTF(world, scene) {
     }).catch(e => console.warn('Michelle GLB load skipped:', e))
   ];
 
-  // 2. Load & place Photoscanned High-Poly CC0 Poly Haven Environment Props
+  // 2. Load & place Photoscanned High-Poly CC0 Poly Haven Props (receiveShadow=true, castShadow=false for 60+ FPS!)
   const propSpecs = [
-    // Jonas's Apartment (exact coordinates matching world.js!)
+    // Jonas's Apartment
     { url: './models/props/ArmChair_01/ArmChair_01_1k.gltf', height: 0.96, pos: [2.35, 0, -2.3], rotY: -0.55, hideKey: 'aptChair' },
     { url: './models/props/Sofa_01/Sofa_01_1k.gltf', height: 0.88, pos: [-0.3, 0, -0.55], rotY: Math.PI, hideKey: 'aptSofa' },
     { url: './models/props/CoffeeTable_01/CoffeeTable_01_1k.gltf', height: 0.44, pos: [0.2, 0, -2.2], rotY: 0, hideKey: 'aptCoffeeTable' },
     { url: './models/props/desk_lamp_arm_01/desk_lamp_arm_01_1k.gltf', height: 0.54, pos: [5.28, 0.86, -2.8], rotY: -Math.PI / 2, hideKey: 'aptLampMesh' },
     { url: './models/props/wine_bottles_01/wine_bottles_01_1k.gltf', height: 0.34, pos: [0.45, 0.45, -2.1], rotY: 0.4 },
-    { url: './models/props/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf', height: 0.28, pos: [5.25, 0.86, -1.65], rotY: Math.PI / 2 },
 
     // 4th Street Old District
     { url: './models/props/korean_public_payphone_01/korean_public_payphone_01_1k.gltf', height: 2.25, pos: [-9.2, 0, 22.0], rotY: Math.PI / 2 },
     { url: './models/props/metal_trash_can/metal_trash_can_1k.gltf', height: 0.88, pos: [-6.4, 0, 29.5], rotY: 0.4 },
-    { url: './models/props/metal_trash_can/metal_trash_can_1k.gltf', height: 0.88, pos: [6.4, 0, 38.5], rotY: 1.9 },
     { url: './models/props/modular_street_seating/modular_street_seating_1k.gltf', height: 0.56, pos: [7.6, 0, 29.0], rotY: -Math.PI / 2 },
     { url: './models/props/Barrel_01/Barrel_01_1k.gltf', height: 0.92, pos: [14.2, 0, 15.6], rotY: 0.5 },
-    { url: './models/props/Barrel_01/Barrel_01_1k.gltf', height: 0.92, pos: [15.1, 0, 16.2], rotY: 2.1 },
 
     // Bainbridge Books & Secret Archive
     { url: './models/props/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf', height: 0.30, pos: [-13.25, 1.0, 41.9], rotY: 0.25 },
-    { url: './models/props/desk_lamp_arm_01/desk_lamp_arm_01_1k.gltf', height: 0.50, pos: [-13.35, 1.0, 39.75], rotY: 2.4 },
     { url: './models/props/Shelf_01/Shelf_01_1k.gltf', height: 2.15, pos: [-12.1, 0, 48.8], rotY: Math.PI },
     { url: './models/props/vintage_radio_transceiver/vintage_radio_transceiver_1k.gltf', height: 0.34, pos: [-14.3, 0.82, 34.2], rotY: 0.0, hideKey: 'archiveTapeMesh' }
   ];
@@ -251,7 +220,7 @@ export async function upgradeWorldWithGLTF(world, scene) {
   const propJobs = propSpecs.map((spec) =>
     loadGLTF(spec.url).then((gltf) => {
       const clone = gltf.scene.clone(true);
-      const wrapped = normalizeToHeight(clone, spec.height, spec.rotY || 0);
+      const wrapped = normalizeToHeight(clone, spec.height, spec.rotY || 0, false);
       wrapped.position.set(spec.pos[0], spec.pos[1], spec.pos[2]);
       scene.add(wrapped);
       if (spec.hideKey && world.dynamic.placeholders?.[spec.hideKey]) {

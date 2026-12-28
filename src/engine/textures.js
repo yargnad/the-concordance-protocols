@@ -410,3 +410,51 @@ export function createEgoTunnelCoverTexture() {
   ctx.fillText('UNINDEXED // DO NOT SCAN', 192, 462);
   return toTex(c, 1, 1, true);
 }
+
+// Illuminated Blade Runner 2049 x Gattaca night skyline skyscraper texture
+export function createSkylineTowerTexture() {
+  const c = makeCanvas(512, 1024);
+  const ctx = c.getContext('2d');
+  // Deep architectural slate-navy tower body
+  const grad = ctx.createLinearGradient(0, 0, 0, 1024);
+  grad.addColorStop(0, '#141e29');
+  grad.addColorStop(0.6, '#0d141c');
+  grad.addColorStop(1, '#080c12');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 1024);
+
+  // Subtle vertical structural ribs
+  ctx.fillStyle = 'rgba(130, 165, 195, 0.08)';
+  for (let x = 0; x < 512; x += 64) {
+    ctx.fillRect(x, 0, 6, 1024);
+  }
+
+  // Lit office window bands (warm amber, cool clinical cyan, and dark unlit rooms)
+  const rows = 42;
+  const cols = 14;
+  for (let r = 1; r < rows - 1; r++) {
+    const y = r * 24;
+    // Occasional full-floor mechanical / neon band
+    if (r === 8 || r === 22) {
+      ctx.fillStyle = r === 8 ? 'rgba(128, 198, 232, 0.45)' : 'rgba(240, 178, 102, 0.42)';
+      ctx.fillRect(14, y + 6, 484, 8);
+      continue;
+    }
+    const floorLitBias = Math.sin(r * 1.7) * 0.25 + 0.38;
+    for (let col = 0; col < cols; col++) {
+      const hash = Math.abs(Math.sin(r * 127.1 + col * 311.7) * 43758.5453) % 1;
+      if (hash < floorLitBias) {
+        const isWarm = ((r * 7 + col * 13) % 5) < 3;
+        const alpha = 0.45 + (hash * 0.55);
+        ctx.fillStyle = isWarm
+          ? `rgba(246, 194, 122, ${alpha.toFixed(2)})`
+          : `rgba(154, 212, 240, ${alpha.toFixed(2)})`;
+        ctx.fillRect(18 + col * 34, y + 5, 24, 12);
+      } else {
+        ctx.fillStyle = 'rgba(22, 34, 46, 0.65)';
+        ctx.fillRect(18 + col * 34, y + 5, 24, 12);
+      }
+    }
+  }
+  return toTex(c, 1, 1, true);
+}

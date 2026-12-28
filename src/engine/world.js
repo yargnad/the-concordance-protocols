@@ -15,7 +15,8 @@ import {
   createEchoTerminalTexture,
   createPlaqueTexture,
   createUnit2bSealTexture,
-  createEgoTunnelCoverTexture
+  createEgoTunnelCoverTexture,
+  createSkylineTowerTexture
 } from './textures.js';
 import {
   createGPURainMaterial,
@@ -44,6 +45,7 @@ export function buildWorld(scene) {
     skyDome: null,
     dustMat: null,
     zephyrRedBeacons: [],
+    skyTraffic: [],
     transitPod: null,
     pedestrians: [],
     zephyrCoreGlobe: null,
@@ -52,6 +54,9 @@ export function buildWorld(scene) {
     noodleLight: null,
     harmonizer: null,
     harmonizerLimbs: null,
+    harmonizerArms: null,
+    harmonizerHead: null,
+    harmonizerThruster: null,
     harmonizerCone: null,
     harmonizerLight: null,
     conduitGlow: null,
@@ -219,35 +224,75 @@ export function buildWorld(scene) {
   scene.add(moonDir);
   dynamic.shadowLights.push(moonDir);
 
+  // Illuminated Blade Runner 2049 x Gattaca Night Skyline visible through Jonas's north window
+  const skylineTex = createSkylineTowerTexture();
+  const skylineMat = new THREE.MeshStandardMaterial({
+    map: skylineTex,
+    emissive: '#ffffff',
+    emissiveMap: skylineTex,
+    emissiveIntensity: 0.78,
+    roughness: 0.45,
+    metalness: 0.35,
+    fog: false
+  });
   const skylineCoords = [
-    [-36, 18, -32, 14, 36, 12], [-20, 14, -38, 12, 28, 12],
-    [20, 16, -36, 14, 32, 12], [38, 20, -30, 14, 40, 12],
-    [-44, 14, -8, 14, 28, 18], [44, 15, -6, 14, 30, 18]
+    [-34, 19, -32, 13, 38, 12], [-18, 15, -39, 11, 30, 11],
+    [18, 17, -37, 13, 34, 11], [35, 21, -30, 14, 42, 12],
+    [-46, 15, -14, 12, 30, 16], [46, 16, -12, 12, 32, 16],
+    [-25, 11, -24, 8, 22, 8], [26, 12, -23, 9, 24, 8]
   ];
+  const roofBeaconMat = new THREE.MeshBasicMaterial({ color: '#ff4b3a', fog: false });
   for (const [bx, by, bz, bw, bh, bd] of skylineCoords) {
-    addBox(bw, bh, bd, bx, by, bz, facadeMat, false, false, false);
+    addBox(bw, bh, bd, bx, by, bz, skylineMat, false, false, false);
+    const rb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), roofBeaconMat);
+    rb.position.set(bx, by + bh * 0.5 + 0.5, bz);
+    scene.add(rb);
   }
 
-  // ZEPHYR TOWER MONOLITH (with architectural buttresses & red aviation warning beacons!)
+  // Drifting Distant Aerial Traffic Beacons gliding across the rainy skyline
+  const trafficSpecs = [
+    { y: 12.5, z: -26, dir: 1,  speed: 5.5, x: -30, col: '#ffbe6e' },
+    { y: 16.0, z: -31, dir: -1, speed: 6.8, x: 24,  col: '#ff4e42' },
+    { y: 9.2,  z: -21, dir: 1,  speed: 4.2, x: 8,   col: '#9ce0ff' },
+    { y: 20.5, z: -35, dir: -1, speed: 7.4, x: -12, col: '#ffbe6e' }
+  ];
+  for (const ts of trafficSpecs) {
+    const craft = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 0.22, 0.35),
+      new THREE.MeshBasicMaterial({ color: ts.col, fog: false })
+    );
+    craft.position.set(ts.x, ts.y, ts.z);
+    scene.add(craft);
+    dynamic.skyTraffic.push({ mesh: craft, ...ts });
+  }
+
+  // ZEPHYR TOWER MONOLITH (sleek tapered dark-glass spire with glowing cyan architectural floor bands!)
   const zephyrGroup = new THREE.Group();
   zephyrGroup.position.set(-1.5, 0, -44);
-  const zephyrMat = new THREE.MeshStandardMaterial({
-    color: '#d8e3ec', emissive: '#7696ad', emissiveIntensity: 0.9, roughness: 0.35, metalness: 0.22, fog: false
+  const zephyrDarkMat = new THREE.MeshStandardMaterial({
+    color: '#22313f', emissive: '#1d3242', emissiveIntensity: 0.65, roughness: 0.25, metalness: 0.65, fog: false
   });
-  const zBase = new THREE.Mesh(new THREE.BoxGeometry(16, 22, 12), zephyrMat); zBase.position.y = 11;
-  const zMid = new THREE.Mesh(new THREE.BoxGeometry(12, 34, 10), zephyrMat); zMid.position.y = 36;
-  const zCrown = new THREE.Mesh(new THREE.BoxGeometry(8.5, 14, 8), zephyrMat); zCrown.position.y = 58;
-  // Architectural side buttresses
-  const zButL = new THREE.Mesh(new THREE.BoxGeometry(2.2, 48, 11.4), zephyrMat); zButL.position.set(-6.4, 24, 0);
-  const zButR = zButL.clone(); zButR.position.x = 6.4;
-  const zSlit = new THREE.Mesh(new THREE.BoxGeometry(1.1, 52, 10.4), new THREE.MeshBasicMaterial({ color: '#f2f9ff', fog: false }));
-  zSlit.position.y = 34;
+  const zephyrBandMat = new THREE.MeshBasicMaterial({ color: '#c4e6f8', fog: false });
+  const zBase = new THREE.Mesh(new THREE.BoxGeometry(15, 20, 11), zephyrDarkMat); zBase.position.y = 10;
+  const zMid = new THREE.Mesh(new THREE.BoxGeometry(11.5, 34, 9.5), zephyrDarkMat); zMid.position.y = 35;
+  const zCrown = new THREE.Mesh(new THREE.BoxGeometry(8.0, 14, 7.5), zephyrDarkMat); zCrown.position.y = 57;
+  const zSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.55, 16, 10), zephyrBandMat); zSpire.position.y = 72;
+  // Architectural side buttresses + horizontal cyan structural light bands
+  const zButL = new THREE.Mesh(new THREE.BoxGeometry(1.9, 48, 10.6), zephyrDarkMat); zButL.position.set(-6.0, 24, 0);
+  const zButR = zButL.clone(); zButR.position.x = 6.0;
+  const zSlit = new THREE.Mesh(new THREE.BoxGeometry(0.75, 54, 9.8), zephyrBandMat); zSlit.position.y = 35;
+  for (const bandY of [14, 24, 34, 44, 54, 62]) {
+    const bw = bandY < 22 ? 15.3 : bandY < 50 ? 11.8 : 8.3;
+    const band = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.38, 10.0), zephyrBandMat);
+    band.position.y = bandY;
+    zephyrGroup.add(band);
+  }
   // Two subtle pulsing red aviation beacons atop the crown
   const redMat = new THREE.MeshBasicMaterial({ color: '#ff3b2f', fog: false });
-  const rBeac1 = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), redMat); rBeac1.position.set(-3.8, 65.5, 3.6);
-  const rBeac2 = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), redMat.clone()); rBeac2.position.set(3.8, 65.5, 3.6);
+  const rBeac1 = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), redMat); rBeac1.position.set(-3.8, 64.6, 3.6);
+  const rBeac2 = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), redMat.clone()); rBeac2.position.set(3.8, 64.6, 3.6);
   dynamic.zephyrRedBeacons.push(rBeac1, rBeac2);
-  zephyrGroup.add(zBase, zMid, zCrown, zButL, zButR, zSlit, rBeac1, rBeac2);
+  zephyrGroup.add(zBase, zMid, zCrown, zSpire, zButL, zButR, zSlit, rBeac1, rBeac2);
   scene.add(zephyrGroup);
 
   const zephyrGlow = new THREE.PointLight('#b8d8ee', 34, 120, 1.1);
@@ -255,14 +300,12 @@ export function buildWorld(scene) {
   scene.add(zephyrGlow);
   dynamic.zephyrBeacon = zephyrGlow;
 
-  // Blade Runner sweeping sky searchlight from Zephyr Tower crown
+  // Blade Runner sweeping sky searchlight from Zephyr Tower crown (Fresnel soft volumetric cone!)
   const searchPivot = new THREE.Group();
   searchPivot.position.set(-1.5, 62, -44);
-  const beamGeo = new THREE.ConeGeometry(8.5, 78, 20, 1, true);
+  const beamGeo = new THREE.ConeGeometry(8.5, 78, 24, 1, true);
   beamGeo.translate(0, -39, 0);
-  const beamMat = new THREE.MeshBasicMaterial({
-    color: '#c8e4f7', transparent: true, opacity: 0.055, depthWrite: false, side: THREE.DoubleSide, fog: false
-  });
+  const beamMat = new THREE.ShaderMaterial(createSoftConeMaterial(0.76, 0.90, 1.0, 0.16));
   const beam = new THREE.Mesh(beamGeo, beamMat);
   beam.rotation.x = Math.PI * 0.36;
   searchPivot.add(beam);
@@ -368,9 +411,7 @@ export function buildWorld(scene) {
 
   const aptLamp = new THREE.PointLight('#ffbd73', 13, 15, 1.4);
   aptLamp.position.set(4.85, 1.35, -2.8);
-  aptLamp.castShadow = true;
   scene.add(aptLamp);
-  dynamic.shadowLights.push(aptLamp);
   dynamic.aptLamp = aptLamp;
   dynamic.aptLampBulb = lampBulb;
   registerInteractable({
@@ -920,20 +961,123 @@ export function buildWorld(scene) {
     dialogueId: 'elena'
   });
 
-  // Patrolling 3B-Model Harmonizer (with soft Fresnel cyan scanner cone!)
-  const harm = createCharacter(0, 29, '#191d22', '#8fa8b8', 0, 'harmonizer');
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.045, 0.14), new THREE.MeshBasicMaterial({ color: '#b8ebff' }));
-  visor.position.set(0, 1.67, 0.11); harm.group.add(visor);
+  // Patrolling 3B-Model Harmonizer — Sculpted Hovering R2-D2 x Matrix Sentinel ("Weeble-Wobble" Chassis!)
+  const harmGroup = new THREE.Group();
+  harmGroup.position.set(-1.5, 0.24, 29);
+
+  const ceramicShellMat = new THREE.MeshPhysicalMaterial({
+    color: '#c9d3dc', roughness: 0.24, metalness: 0.18, clearcoat: 0.72, clearcoatRoughness: 0.18
+  });
+  const titaniumMat = new THREE.MeshStandardMaterial({ color: '#242c34', roughness: 0.34, metalness: 0.78 });
+  const chromeJointMat = new THREE.MeshStandardMaterial({ color: '#788896', roughness: 0.22, metalness: 0.9 });
+  const cyanGlowMat = new THREE.MeshBasicMaterial({ color: '#8ee6ff' });
+  const amberTrimMat = new THREE.MeshStandardMaterial({ color: '#c48a4a', emissive: '#a66524', emissiveIntensity: 0.45, roughness: 0.35, metalness: 0.65 });
+
+  // Heavy-bottomed snowman/weeble-wobble profile via smooth 36-segment LatheGeometry
+  const bellPts = [
+    new THREE.Vector2(0.02, 0.00),
+    new THREE.Vector2(0.32, 0.02),
+    new THREE.Vector2(0.45, 0.16),
+    new THREE.Vector2(0.47, 0.36),
+    new THREE.Vector2(0.42, 0.58),
+    new THREE.Vector2(0.30, 0.78),
+    new THREE.Vector2(0.24, 0.90),
+    new THREE.Vector2(0.27, 1.02),
+    new THREE.Vector2(0.26, 1.18),
+    new THREE.Vector2(0.21, 1.24)
+  ];
+  const lowerChassis = new THREE.Mesh(new THREE.LatheGeometry(bellPts, 36), ceramicShellMat);
+  lowerChassis.castShadow = true;
+  lowerChassis.receiveShadow = true;
+  harmGroup.add(lowerChassis);
+
+  // Weighted dark titanium belly band + recessed telemetry vents + copper compliance ring
+  const bellyBand = new THREE.Mesh(new THREE.CylinderGeometry(0.455, 0.468, 0.16, 32, 1, true), titaniumMat);
+  bellyBand.position.y = 0.34;
+  const waistCollar = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.032, 12, 32), titaniumMat);
+  waistCollar.rotation.x = Math.PI / 2; waistCollar.position.y = 0.90;
+  const amberRing = new THREE.Mesh(new THREE.TorusGeometry(0.275, 0.012, 8, 32), amberTrimMat);
+  amberRing.rotation.x = Math.PI / 2; amberRing.position.y = 1.06;
+  harmGroup.add(bellyBand, waistCollar, amberRing);
+
+  // Glowing cyan magnetic repulsor thruster ring underneath the weighted base
+  const thrusterRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.028, 10, 32), cyanGlowMat);
+  thrusterRing.rotation.x = Math.PI / 2; thrusterRing.position.y = 0.01;
+  const thrusterCore = new THREE.Mesh(new THREE.CircleGeometry(0.22, 24), new THREE.MeshBasicMaterial({
+    color: '#6ad8ff', transparent: true, opacity: 0.65, side: THREE.DoubleSide
+  }));
+  thrusterCore.rotation.x = Math.PI / 2; thrusterCore.position.y = -0.005;
+  harmGroup.add(thrusterRing, thrusterCore);
+  dynamic.harmonizerThruster = thrusterRing;
+
+  // Rotating R2-D2 Domed Optical Sensor Head + Cyclops Lens + Antennae
+  const headPivot = new THREE.Group();
+  headPivot.position.y = 1.24;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.255, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.56), ceramicShellMat);
+  dome.castShadow = true;
+  const domeRim = new THREE.Mesh(new THREE.CylinderGeometry(0.258, 0.258, 0.055, 32), titaniumMat);
+  domeRim.position.y = 0.025;
+  const eyeHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.078, 0.08, 16), titaniumMat);
+  eyeHousing.rotation.x = Math.PI / 2; eyeHousing.position.set(0, 0.11, 0.22);
+  const eyeLens = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 12), cyanGlowMat);
+  eyeLens.position.set(0, 0.11, 0.255);
+  const sideEye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), amberTrimMat);
+  sideEye.position.set(0.11, 0.09, 0.22);
+  const antRod = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.009, 0.22, 8), chromeJointMat);
+  antRod.position.set(-0.14, 0.26, -0.06); antRod.rotation.z = 0.18;
+  const antTip = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), cyanGlowMat);
+  antTip.position.set(-0.16, 0.37, -0.06);
+  headPivot.add(dome, domeRim, eyeHousing, eyeLens, sideEye, antRod, antTip);
+  harmGroup.add(headPivot);
+  dynamic.harmonizerHead = headPivot;
+
+  // Multi-Jointed Matrix-Sentinel-Style Articulated Robotic Manipulator Arms (Left & Right)
+  function buildSentinelArm(sideSign) {
+    const root = new THREE.Group();
+    root.position.set(sideSign * 0.30, 1.04, 0.04);
+    const shBall = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), titaniumMat);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.022, 0.34, 12), chromeJointMat);
+    upper.position.set(sideSign * 0.08, -0.14, 0.08);
+    upper.rotation.z = sideSign * 0.45; upper.rotation.x = 0.35;
+    const elbow = new THREE.Group();
+    elbow.position.set(sideSign * 0.16, -0.28, 0.16);
+    const elJoint = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), titaniumMat);
+    const elRing = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.008, 8, 16), cyanGlowMat);
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.015, 0.32, 12), chromeJointMat);
+    forearm.position.set(-sideSign * 0.04, -0.06, 0.14);
+    forearm.rotation.x = 1.15; forearm.rotation.z = -sideSign * 0.22;
+    // 3-prong delicate Matrix Sentinel sensor claws
+    for (let ci = 0; ci < 3; ci++) {
+      const ang = (ci / 3) * Math.PI * 2;
+      const prong = new THREE.Mesh(new THREE.ConeGeometry(0.010, 0.10, 6), titaniumMat);
+      prong.rotation.x = Math.PI / 2;
+      prong.position.set(-sideSign * 0.06 + Math.cos(ang) * 0.025, -0.12 + Math.sin(ang) * 0.025, 0.32);
+      elbow.add(prong);
+    }
+    elbow.add(elJoint, elRing, forearm);
+    root.add(shBall, upper, elbow);
+    return { root, elbow };
+  }
+  const armL = buildSentinelArm(-1);
+  const armR = buildSentinelArm(1);
+  harmGroup.add(armL.root, armR.root);
+  dynamic.harmonizerArms = { armL, armR };
+
+  // Fresnel Soft Volumetric Cyan Scanner Cone projecting from the dome lens
   const scanCone = new THREE.Mesh(
     new THREE.ConeGeometry(2.1, 6.2, 24, 1, true),
     new THREE.ShaderMaterial(createSoftConeMaterial(0.56, 0.84, 1.0, 0.22))
   );
-  scanCone.rotation.x = -Math.PI / 2; scanCone.position.set(0, 1.45, 3.2);
+  scanCone.rotation.x = -Math.PI / 2; scanCone.position.set(0, 1.34, 3.35);
   scanCone.userData.keepOnUpgrade = true;
-  harm.group.add(scanCone);
-  const harmLight = new THREE.PointLight('#8ad0ff', 6.5, 11, 1.5); harmLight.position.set(0, 1.6, 1.8); harm.group.add(harmLight);
-  dynamic.harmonizer = harm.group;
-  dynamic.harmonizerLimbs = harm.limbs;
+  harmGroup.add(scanCone);
+  const harmLight = new THREE.PointLight('#8ad0ff', 7.5, 12, 1.5);
+  harmLight.position.set(0, 0.65, 0.8);
+  harmGroup.add(harmLight);
+  scene.add(harmGroup);
+
+  dynamic.harmonizer = harmGroup;
+  dynamic.harmonizerLimbs = null;
   dynamic.harmonizerCone = scanCone;
   dynamic.harmonizerLight = harmLight;
   dynamic.volumetricCones.push(scanCone);

@@ -194,6 +194,47 @@ html, body {
 }
 .modal-eyebrow { font-family: ui-monospace, monospace; font-size: 10px; letter-spacing: 0.2em; color: var(--accent-amber); margin-bottom: 6px; }
 .modal-card h2 { font-size: 22px; font-weight: 400; letter-spacing: 0.08em; margin-bottom: 14px; color: #f5f8fa; }
+/* Live 3-Panel Triptych Slice Artifact Inspection */
+.art-triptych-modal { background: transparent !important; backdrop-filter: none !important; overflow: hidden; }
+.art-triptych-grid {
+  position: fixed; inset: 0; display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 10px;
+  padding: 28px 0; background: rgba(4, 7, 10, 0.55); pointer-events: none; z-index: 0;
+  animation: triptychSliceIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.art-slice {
+  position: relative; border-top: 1px solid rgba(255,255,255,0.16); border-bottom: 1px solid rgba(255,255,255,0.16);
+  display: flex; align-items: flex-end; padding: 14px 18px;
+  font-family: ui-monospace, monospace; font-size: 9px; letter-spacing: 0.22em;
+}
+.art-slice-left {
+  background: rgba(195, 222, 240, 0.12);
+  backdrop-filter: saturate(0.35) brightness(1.18) contrast(0.95) blur(3px);
+  color: rgba(215, 236, 248, 0.72);
+  transform: translateX(-18px); animation: sliceSlideL 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.art-slice-mid {
+  background: rgba(8, 12, 16, 0.62);
+  backdrop-filter: blur(6px);
+  border-left: 1px solid rgba(240, 184, 110, 0.28);
+  border-right: 1px solid rgba(240, 184, 110, 0.28);
+}
+.art-slice-right {
+  background: rgba(145, 92, 42, 0.16);
+  backdrop-filter: sepia(0.45) contrast(1.15) brightness(0.78) blur(3px);
+  color: rgba(240, 184, 110, 0.75); justify-content: flex-end;
+  transform: translateX(18px); animation: sliceSlideR 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.art-triptych-modal .artifact-card {
+  position: relative; z-index: 2;
+  background: rgba(11, 15, 20, 0.92);
+  border: 1px solid rgba(240, 184, 110, 0.35);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+  animation: cardReveal 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes triptychSliceIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sliceSlideL { from { transform: translateX(-28px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@keyframes sliceSlideR { from { transform: translateX(28px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@keyframes cardReveal { from { transform: translateY(14px) scale(0.98); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
 .dlg-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
 .dlg-identity { display: flex; align-items: center; gap: 16px; }
 .dlg-portrait {
