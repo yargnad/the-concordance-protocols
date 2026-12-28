@@ -458,3 +458,99 @@ export function createSkylineTowerTexture() {
   }
   return toTex(c, 1, 1, true);
 }
+
+// ============================================================================
+// CUSTOM ROGER DEAKINS PHOTOREAL PBR MATERIALS (ALBEDO + SOBEL NORMAL + ROUGHNESS)
+// ============================================================================
+export function createDarkAptConcrete(rx = 3, ry = 2) {
+  const mat = new THREE.MeshStandardMaterial({ color: '#9aa4ad', roughness: 0.78, metalness: 0.06 });
+  return attachSynthesizedMaps(mat, './textures/apt_concrete_dark.jpg', rx, ry, 2.4, 0.78);
+}
+
+export function createHarmHullMaterial() {
+  const mat = new THREE.MeshPhysicalMaterial({ color: '#a8b6c2', roughness: 0.36, metalness: 0.45, clearcoat: 0.35, clearcoatRoughness: 0.28 });
+  return attachSynthesizedMaps(mat, './textures/harm_ceramic.jpg', 2, 2, 2.8, 0.36);
+}
+
+export function createWetSidewalkMaterial(rx = 2, ry = 14) {
+  const mat = new THREE.MeshStandardMaterial({ color: '#88949e', roughness: 0.26, metalness: 0.14 });
+  return attachSynthesizedMaps(mat, './textures/sidewalk_wet.jpg', rx, ry, 2.4, 0.26);
+}
+
+export function createFabricPBR(file, rx = 2, ry = 2, roughness = 0.86, tint = '#d6d2cc') {
+  const mat = new THREE.MeshStandardMaterial({ color: tint, roughness, metalness: 0.04 });
+  return attachSynthesizedMaps(mat, `./textures/${file}`, rx, ry, 1.8, roughness);
+}
+
+export function createCharacterHeadMaterial(who) {
+  const tex = new THREE.TextureLoader().load(`./textures/portraits/head_${who}.jpg`);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.56, metalness: 0.02 });
+}
+
+// 1:1 Readable Dark Line 04 Transit Schedule Board (fixes blank white board!)
+export function createTransitScheduleTexture() {
+  const c = makeCanvas(512, 340);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0d131a';
+  ctx.fillRect(0, 0, 512, 340);
+  ctx.strokeStyle = 'rgba(240, 184, 110, 0.55)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(12, 12, 488, 316);
+  ctx.fillStyle = '#f0b86e';
+  ctx.font = 'bold 22px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('LINE 04 SUBWAY // SHUTTERED', 28, 52);
+  ctx.fillStyle = '#e06d53';
+  ctx.font = '600 16px monospace';
+  ctx.fillText('STATUS: SUSPENDED BY DIRECTORATE ORDER #44-B', 28, 86);
+  ctx.fillStyle = '#9ec2d8';
+  ctx.fillRect(28, 102, 456, 2);
+  ctx.fillStyle = '#d4e2ec';
+  ctx.font = '15px monospace';
+  ctx.fillText('00:00  ZEPHYR SKYWAY PODS ..... ACTIVE (SYNC >= 85%)', 28, 140);
+  ctx.fillText('00:15  OLD DISTRICT TUNNEL .... SEALED / UNINDEXED', 28, 174);
+  ctx.fillText('00:30  HARMONIZER 3B PATROL ... 4TH ST CORRIDOR', 28, 208);
+  ctx.fillStyle = '#8aa2b2';
+  ctx.fillText('NOTICE: UNSCHEDULED PEDESTRIAN TRANSIT BELOW', 28, 254);
+  ctx.fillText('STREET LEVEL IS SUBJECT TO WELLNESS REVIEW.', 28, 276);
+  ctx.fillStyle = '#f0b86e';
+  ctx.fillText('[E] INSPECT TRANSIT BULLETIN', 28, 312);
+  return toTex(c, 1, 1, true);
+}
+
+// Bespoke UV-mapped vintage hardcover book texture (cover + spine + cream page edges!)
+export function createBookCoverTexture(title, author, bgHex, accentHex) {
+  const c = makeCanvas(256, 360);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = bgHex;
+  ctx.fillRect(0, 0, 256, 360);
+  // Subtle aged cloth grain
+  for (let i = 0; i < 600; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)';
+    ctx.fillRect(Math.random() * 256, Math.random() * 360, 2, 2);
+  }
+  ctx.strokeStyle = accentHex;
+  ctx.lineWidth = 5;
+  ctx.strokeRect(16, 16, 224, 328);
+  ctx.fillStyle = accentHex;
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 24px Georgia, serif';
+  const words = title.split(' ');
+  let y = 112;
+  let line = '';
+  for (const w of words) {
+    if ((line + ' ' + w).trim().length > 13) {
+      ctx.fillText(line.trim(), 128, y);
+      y += 30;
+      line = w;
+    } else {
+      line = (line + ' ' + w).trim();
+    }
+  }
+  if (line) ctx.fillText(line, 128, y);
+  ctx.fillRect(70, y + 22, 116, 2);
+  ctx.font = 'italic 16px Georgia, serif';
+  ctx.fillText(author, 128, 290);
+  return toTex(c, 1, 1, true);
+}

@@ -69,7 +69,7 @@ const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.info.autoReset = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.38;
+renderer.toneMappingExposure = 1.18;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -1153,7 +1153,10 @@ function applyZoneLightCulling(zoneId) {
   }
   for (const [k, lights] of Object.entries(zl)) {
     const on = active.has(k);
-    for (const l of lights) l.visible = on;
+    for (const l of lights) {
+      if (l.userData.baseIntensity === undefined) l.userData.baseIntensity = l.intensity;
+      l.intensity = on ? l.userData.baseIntensity : 0;
+    }
   }
 }
 applyZoneLightCulling(state.currentZone);
@@ -1532,8 +1535,8 @@ function animate(now) {
   glitchEnergy = Math.max(0, glitchEnergy - dt * 1.6);
   postPass.uniforms.uGlitch.value = glitchEnergy + (state.brownoutActive && state.currentZone === 'street' ? 0.06 : 0.0);
 
-  // Advance skeletal GLB AnimationMixers (Harmonizer patrol, Jonas walk, NPC idle & head-tracking)
-  updateCharacterAnimations(animState, dt, elapsed, isPlayerMoving, state.playerPos);
+  // Advance organic NPC breathing & head-tracking
+  updateCharacterAnimations(animState, dt, elapsed, isPlayerMoving, state.playerPos, world);
 
   renderer.info.reset();
   composer.render();

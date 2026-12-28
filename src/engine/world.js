@@ -16,7 +16,14 @@ import {
   createPlaqueTexture,
   createUnit2bSealTexture,
   createEgoTunnelCoverTexture,
-  createSkylineTowerTexture
+  createSkylineTowerTexture,
+  createDarkAptConcrete,
+  createHarmHullMaterial,
+  createWetSidewalkMaterial,
+  createFabricPBR,
+  createCharacterHeadMaterial,
+  createTransitScheduleTexture,
+  createBookCoverTexture
 } from './textures.js';
 import {
   createGPURainMaterial,
@@ -82,22 +89,28 @@ export function buildWorld(scene) {
     jonasLimbs: null
   };
 
-  // Photorealistic PBR Materials with synthesized Tangent-Space Normal + Roughness Maps
-  const concreteMat = createArchitecturalConcrete(3, 2);
-  const darkConcreteMat = createArchitecturalConcrete(4, 3);
-  darkConcreteMat.color = new THREE.Color('#6b7278');
+  // Photorealistic Roger Deakins Dark PBR Materials (Albedo + Sobel Tangent-Space Normal + Roughness)
+  const concreteMat = createDarkAptConcrete(3, 2);
+  const darkConcreteMat = createDarkAptConcrete(4, 3);
+  darkConcreteMat.color = new THREE.Color('#5a626a');
   const facadeMat = createBrutalistFacade(4, 2);
   const walnutMat = createWalnutPanel(2, 2);
-  const steelMat = new THREE.MeshStandardMaterial({ color: '#8f98a0', roughness: 0.26, metalness: 0.86 });
-  const darkMetalMat = new THREE.MeshStandardMaterial({ color: '#1e2228', roughness: 0.36, metalness: 0.8 });
-  const leatherMat = new THREE.MeshStandardMaterial({ color: '#452a1b', roughness: 0.46, metalness: 0.08 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: '#78838d', roughness: 0.28, metalness: 0.84 });
+  const darkMetalMat = new THREE.MeshStandardMaterial({ color: '#171b20', roughness: 0.36, metalness: 0.82 });
+  const leatherMat = new THREE.MeshStandardMaterial({ color: '#1e1b19', roughness: 0.44, metalness: 0.08 });
   const asphaltMat = createWetAsphalt(3, 9);
-  const sidewalkMat = createArchitecturalConcrete(5, 14);
-  sidewalkMat.color = new THREE.Color('#5a6066');
-  sidewalkMat.roughness = 0.34;
-  sidewalkMat.metalness = 0.22;
+  const sidewalkMat = createWetSidewalkMaterial(2, 14);
   const bookshopFloorMat = createBookshopWood(3, 4);
+  const aptFloorMat = createBookshopWood(4, 4);
+  aptFloorMat.color = new THREE.Color('#54483f'); // Dark oiled walnut wide-plank floor for Jonas's Apartment
   const bookshelfMat = createBookshelfTexture(2, 1);
+
+  // Bespoke Woven Noir Clothing Fabrics (for Jonas, Elena, Miles, Clara)
+  const woolCoatMat = createFabricPBR('wool_coat.jpg', 2, 2, 0.88, '#7e8892');
+  const elenaCoatMat = createFabricPBR('wool_coat.jpg', 2, 2, 0.84, '#92a0ad');
+  const tweedMat = createFabricPBR('tweed_cardigan.jpg', 2, 2, 0.90, '#c4b8a8');
+  const knitSweaterMat = createFabricPBR('knit_sweater.jpg', 2, 2, 0.92, '#b8aea4');
+  const harmHullMat = createHarmHullMaterial();
 
   // Custom GLSL Animated Rain-Streaked Glass Material!
   const rainGlassMat = new THREE.ShaderMaterial(createRainGlassMaterial());
@@ -131,70 +144,100 @@ export function buildWorld(scene) {
     g.position.set(x, 0, z);
     g.rotation.y = rotY;
 
-    const coatMat = new THREE.MeshStandardMaterial({ color: coatColor, roughness: 0.62, metalness: 0.12 });
-    const skinMat = new THREE.MeshStandardMaterial({ color: '#c8a790', roughness: 0.58 });
-    const accMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.45 });
-    const bootMat = new THREE.MeshStandardMaterial({ color: '#14171b', roughness: 0.38, metalness: 0.25 });
+    // Pick bespoke woven PBR fabric per character!
+    let coatMat;
+    if (style === 'jonas') coatMat = woolCoatMat;
+    else if (style === 'elena') coatMat = elenaCoatMat;
+    else if (style === 'miles') coatMat = tweedMat;
+    else if (style === 'clara') coatMat = knitSweaterMat;
+    else coatMat = new THREE.MeshStandardMaterial({ color: coatColor, roughness: 0.78, metalness: 0.08 });
 
-    // Tailored trench-coat torso + flared lower hem + belt
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.275, 0.94, 16), coatMat);
-    torso.position.y = 1.01; torso.castShadow = true; g.add(torso);
-    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.22, 0.065, 16), bootMat);
-    belt.position.y = 1.06; g.add(belt);
-    const shoulders = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.13, 0.21), coatMat);
+    const skinMat = new THREE.MeshStandardMaterial({ color: '#b8947d', roughness: 0.62 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.72 });
+    const bootMat = new THREE.MeshStandardMaterial({ color: '#14171b', roughness: 0.36, metalness: 0.25 });
+    const shirtMat = new THREE.MeshStandardMaterial({ color: style === 'miles' ? '#9e978b' : '#4a5259', roughness: 0.85 });
+
+    // Sculpted tailored torso & coat/sweater profile
+    const torsoTopR = style === 'clara' ? 0.165 : 0.195;
+    const torsoBotR = style === 'clara' ? 0.185 : 0.275;
+    const torsoH = style === 'clara' ? 0.68 : 0.94;
+    const torsoY = style === 'clara' ? 1.14 : 1.01;
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(torsoTopR, torsoBotR, torsoH, 24), coatMat);
+    torso.position.y = torsoY; torso.castShadow = true; g.add(torso);
+
+    if (style !== 'clara') {
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.218, 0.222, 0.06, 20), bootMat);
+      belt.position.y = 1.06; g.add(belt);
+    }
+    const shW = style === 'clara' ? 0.36 : 0.43;
+    const shoulders = new THREE.Mesh(new THREE.BoxGeometry(shW, 0.12, 0.20), coatMat);
     shoulders.position.y = 1.42; shoulders.castShadow = true; g.add(shoulders);
-    const shCapL = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), coatMat); shCapL.position.set(-0.215, 1.41, 0);
-    const shCapR = shCapL.clone(); shCapR.position.x = 0.215; g.add(shCapL, shCapR);
-    // Subtle lapel V-front
-    const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.06), accMat);
-    lapel.position.set(0, 1.32, 0.13); g.add(lapel);
+    const shCapL = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), coatMat); shCapL.position.set(-shW * 0.5, 1.41, 0);
+    const shCapR = shCapL.clone(); shCapR.position.x = shW * 0.5; g.add(shCapL, shCapR);
 
-    // Legs & boots
-    const legGeo = new THREE.CylinderGeometry(0.072, 0.058, 0.68, 10);
-    const legL = new THREE.Mesh(legGeo, darkMetalMat); legL.position.set(-0.1, 0.38, 0); legL.castShadow = true;
-    const bootL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.2), bootMat); bootL.position.set(0, -0.33, 0.04); legL.add(bootL);
-    const legR = legL.clone(); legR.position.x = 0.1; g.add(legL, legR);
+    // Collared shirt V-front & upturned trench collar
+    const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 0.05), shirtMat);
+    lapel.position.set(0, 1.33, 0.135); g.add(lapel);
 
-    // Tapered arms & hands (tucked naturally into coat shoulders)
-    const armGeo = new THREE.CylinderGeometry(0.056, 0.044, 0.58, 10);
-    const armL = new THREE.Mesh(armGeo, coatMat); armL.position.set(-0.228, 1.12, 0); armL.castShadow = true;
-    const handL = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), style === 'harmonizer' ? bootMat : skinMat);
-    handL.position.y = -0.31; armL.add(handL);
-    const armR = armL.clone(); armR.position.x = 0.228; g.add(armL, armR);
+    // Trousers / legs & leather boots
+    const legGeo = new THREE.CylinderGeometry(0.072, 0.056, style === 'clara' ? 0.82 : 0.68, 12);
+    const legY = style === 'clara' ? 0.44 : 0.38;
+    const legL = new THREE.Mesh(legGeo, darkMetalMat); legL.position.set(-0.095, legY, 0); legL.castShadow = true;
+    const bootL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.095, 0.19), bootMat); bootL.position.set(0, -legY + 0.05, 0.04); legL.add(bootL);
+    const legR = legL.clone(); legR.position.x = 0.095; g.add(legL, legR);
 
-    // Turned-up collar & neck
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.042, 8, 16), accMat);
+    // Natural relaxed hanging arms & hands (ZERO bent-back T-pose!)
+    const armGeo = new THREE.CylinderGeometry(0.054, 0.042, 0.56, 12);
+    const armX = shW * 0.5 + 0.025;
+    const armL = new THREE.Mesh(armGeo, coatMat); armL.position.set(-armX, 1.12, 0.01); armL.rotation.z = -0.05; armL.castShadow = true;
+    const handL = new THREE.Mesh(new THREE.SphereGeometry(0.040, 10, 8), skinMat);
+    handL.position.y = -0.30; armL.add(handL);
+    const armR = armL.clone(); armR.position.x = armX; armR.rotation.z = 0.05; g.add(armL, armR);
+
+    // Collar & neck
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.038, 10, 20), coatMat);
     collar.rotation.x = Math.PI / 2; collar.position.y = 1.49; g.add(collar);
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.12, 10), skinMat);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.062, 0.12, 12), skinMat);
     neck.position.y = 1.54; g.add(neck);
 
-    // Head & distinct hair/glasses silhouette
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.132, 16, 16), style === 'harmonizer' ? bootMat : skinMat);
-    head.scale.set(0.94, 1.06, 0.98);
-    head.position.y = 1.67; head.castShadow = true; g.add(head);
+    // Articulated Head Group with 35mm Portrait-Mapped Face + Distinct Hair/Spectacles!
+    const headGroup = new THREE.Group();
+    headGroup.position.y = 1.67;
+    const hasPortraitHead = ['jonas', 'clara', 'miles', 'elena'].includes(style);
+    const headMat = hasPortraitHead ? createCharacterHeadMaterial(style) : skinMat;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.128, 24, 20), headMat);
+    head.scale.set(0.92, 1.08, 0.96);
+    head.rotation.y = -Math.PI / 2; // Align U=0.5 face center forward (+Z)
+    head.castShadow = true;
+    headGroup.add(head);
 
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.138, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), accMat);
-    hair.position.y = 1.69; g.add(hair);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.135, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.54), hairMat);
+    hair.position.y = 0.022;
+    headGroup.add(hair);
 
     if (style === 'clara') {
-      const backHair = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.145, 0.26, 12), accMat);
-      backHair.position.set(0, 1.57, -0.04); g.add(backHair);
+      const backHair = new THREE.Mesh(new THREE.CylinderGeometry(0.122, 0.142, 0.28, 16), hairMat);
+      backHair.position.set(0, -0.09, -0.045); headGroup.add(backHair);
     } else if (style === 'elena') {
-      const bun = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), accMat);
-      bun.position.set(0, 1.67, -0.14); g.add(bun);
+      const bun = new THREE.Mesh(new THREE.SphereGeometry(0.064, 12, 12), hairMat);
+      bun.position.set(0, -0.01, -0.138); headGroup.add(bun);
     } else if (style === 'miles') {
       const specMat = new THREE.MeshStandardMaterial({ color: '#d4b278', metalness: 0.9, roughness: 0.2 });
-      const rimL = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.004, 6, 12), specMat); rimL.position.set(-0.042, 1.67, 0.128);
-      const rimR = rimL.clone(); rimR.position.x = 0.042;
-      g.add(rimL, rimR);
+      const rimL = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.004, 6, 14), specMat); rimL.position.set(-0.040, 0.005, 0.122);
+      const rimR = rimL.clone(); rimR.position.x = 0.040;
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.005, 0.005), specMat); bridge.position.set(0, 0.008, 0.124);
+      headGroup.add(rimL, rimR, bridge);
     }
+
+    g.add(headGroup);
+    g.userData.headGroup = headGroup;
 
     scene.add(g);
     return { group: g, limbs: { legL, legR, armL, armR } };
   }
 
-  // Jonas 3rd-person playable avatar
-  const jonas = createCharacter(0.4, 1.8, '#232930', '#3d2e24', Math.PI, 'jonas');
+  // Jonas 3rd-person playable avatar (dark wool coat + 35mm portrait head!)
+  const jonas = createCharacter(0.4, 1.8, '#232930', '#2b2420', Math.PI, 'jonas');
   jonas.group.visible = false;
   dynamic.jonasAvatar = jonas.group;
   dynamic.jonasLimbs = jonas.limbs;
@@ -209,8 +252,9 @@ export function buildWorld(scene) {
   dynamic.skyMat = skyMat;
   dynamic.skyDome = skyDome;
 
-  const ambient = new THREE.AmbientLight('#4e647a', 0.9);
-  const hemi = new THREE.HemisphereLight('#8cb0cc', '#222830', 0.9);
+  // Moody Roger Deakins global fill (keeps shadows rich so warm amber lamps carve dramatic pools!)
+  const ambient = new THREE.AmbientLight('#36495c', 0.45);
+  const hemi = new THREE.HemisphereLight('#64829c', '#14181e', 0.50);
   scene.add(ambient, hemi);
 
   const moonDir = new THREE.DirectionalLight('#9cc0de', 1.15);
@@ -316,11 +360,11 @@ export function buildWorld(scene) {
   // =========================================================================
   // ZONE 1: JONAS'S 3RD-FLOOR APARTMENT (x: -6..6, z: -6..4)
   // =========================================================================
-  addBox(12, 0.2, 10, 0, -0.1, -1, concreteMat, false);
-  addBox(12, 0.2, 10, 0, 3.6, -1, concreteMat, false);
+  addBox(12, 0.2, 10, 0, -0.1, -1, aptFloorMat, false);
+  addBox(12, 0.2, 10, 0, 3.6, -1, darkConcreteMat, false);
   addBox(0.3, 3.6, 10, -6, 1.8, -1, concreteMat, true);
   addBox(0.3, 3.6, 10, 6, 1.8, -1, walnutMat, true);
-  addBox(4.2, 0.03, 3.0, 0.5, 0.015, -2.1, new THREE.MeshStandardMaterial({ color: '#2b2521', roughness: 0.92 }), false);
+  addBox(4.2, 0.03, 3.0, 0.5, 0.015, -2.1, new THREE.MeshStandardMaterial({ color: '#1b1817', roughness: 0.94 }), false);
 
   // North rain window
   addBox(2.2, 3.6, 0.35, -4.9, 1.8, -6, concreteMat, true);
@@ -805,8 +849,9 @@ export function buildWorld(scene) {
   const subSign = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, 3.4), new THREE.MeshBasicMaterial({ color: '#e07a52' }));
   subSign.position.set(10.1, 2.82, 44);
   scene.add(subSign);
-  const subBoard = addBox(0.12, 1.1, 1.4, 10.12, 1.55, 44, new THREE.MeshStandardMaterial({
-    color: '#b8c8d4', emissive: '#455a69', emissiveIntensity: 0.45
+  const subSchedTex = createTransitScheduleTexture();
+  const subBoard = addBox(0.12, 1.1, 1.55, 10.12, 1.55, 44, new THREE.MeshStandardMaterial({
+    map: subSchedTex, emissive: '#b8d4e6', emissiveMap: subSchedTex, emissiveIntensity: 0.72, roughness: 0.28
   }), false).mesh;
   registerInteractable({
     id: 'subway_schedule',
@@ -965,10 +1010,8 @@ export function buildWorld(scene) {
   const harmGroup = new THREE.Group();
   harmGroup.position.set(-1.5, 0.24, 29);
 
-  const ceramicShellMat = new THREE.MeshPhysicalMaterial({
-    color: '#c9d3dc', roughness: 0.24, metalness: 0.18, clearcoat: 0.72, clearcoatRoughness: 0.18
-  });
-  const titaniumMat = new THREE.MeshStandardMaterial({ color: '#242c34', roughness: 0.34, metalness: 0.78 });
+  const ceramicShellMat = harmHullMat;
+  const titaniumMat = new THREE.MeshStandardMaterial({ color: '#1b2229', roughness: 0.34, metalness: 0.82 });
   const chromeJointMat = new THREE.MeshStandardMaterial({ color: '#788896', roughness: 0.22, metalness: 0.9 });
   const cyanGlowMat = new THREE.MeshBasicMaterial({ color: '#8ee6ff' });
   const amberTrimMat = new THREE.MeshStandardMaterial({ color: '#c48a4a', emissive: '#a66524', emissiveIntensity: 0.45, roughness: 0.35, metalness: 0.65 });
@@ -1130,9 +1173,25 @@ export function buildWorld(scene) {
   const shopLight2 = new THREE.PointLight('#ffb152', 15, 18, 1.35); shopLight2.position.set(-18, 2.7, 46.8);
   scene.add(shopLight1, shopLight2);
 
+  // Bainbridge Bookcases with 3D Protruding Walnut Shelf Ledges & Oak Dividers (real 3D depth, never flat 2D!)
   addBox(0.7, 3.0, 9.6, -20.4, 1.5, 44, bookshelfMat, true, true);
   addBox(6.4, 3.0, 0.7, -16.8, 1.5, 49.4, bookshelfMat, true, true);
   addBox(0.7, 2.6, 4.4, -16.8, 1.3, 44.5, bookshelfMat, true, true);
+  // 3D protruding horizontal walnut ledges & vertical oak dividers along West, South & Center stacks
+  for (const sy of [0.58, 1.15, 1.72, 2.28, 2.86]) {
+    addBox(0.24, 0.055, 9.6, -19.96, sy, 44, walnutMat, false);
+    addBox(6.4, 0.055, 0.24, -16.8, sy, 48.96, walnutMat, false);
+    if (sy < 2.5) addBox(0.96, 0.055, 4.4, -16.8, sy, 44.5, walnutMat, false);
+  }
+  for (const dz of [39.3, 41.6, 44.0, 46.4, 48.7]) {
+    addBox(0.22, 3.0, 0.08, -19.96, 1.5, dz, walnutMat, false);
+  }
+  for (const dx of [-19.8, -17.8, -15.8, -13.8]) {
+    addBox(0.08, 3.0, 0.22, dx, 1.5, 48.96, walnutMat, false);
+  }
+  for (const cz of [42.4, 44.5, 46.6]) {
+    addBox(0.96, 2.6, 0.08, -16.8, 1.3, cz, walnutMat, false);
+  }
 
   // Unlockable Back-Room Archive Door (opens on Night 2 w/ Clara's trust + Margin Notes, or Night 3!)
   const archDoorObj = addBox(1.55, 2.5, 0.16, -18.2, 1.25, 38.0, walnutMat, true);
@@ -1182,28 +1241,56 @@ export function buildWorld(scene) {
   registerInteractable({ id: 'archive_tape', label: 'Reel-to-Reel Tape Deck', sublabel: '[E] Play 2056 Magnetic Tape', mesh: tapeMesh, pos: new THREE.Vector3(-14.3, 1.0, 34.2), radius: 2.3, type: 'archive_tape' });
 
   // 4. The Society of the Spectacle (Guy Debord)
-  const debordMesh = addBox(0.28, 0.07, 0.36, -12.6, 0.85, 32.3, new THREE.MeshStandardMaterial({ color: '#7a2e2e', roughness: 0.7 })).mesh;
+  const debordMesh = addBox(0.24, 0.045, 0.32, -12.6, 0.84, 32.3, new THREE.MeshStandardMaterial({
+    map: createBookCoverTexture('SOCIETY OF THE SPECTACLE', 'GUY DEBORD', '#5e2222', '#e0cfa8'), roughness: 0.72
+  })).mesh;
   addBox(0.8, 0.8, 0.8, -12.6, 0.4, 32.3, walnutMat, true);
   registerInteractable({ id: 'archive_spectacle', label: 'Crimson Hardcover', sublabel: '[E] Examine', mesh: debordMesh, pos: new THREE.Vector3(-12.6, 0.95, 32.3), radius: 2.3, type: 'artifact', artifactId: 'archive_spectacle' });
 
-  const bBurnout = addBox(0.25, 0.32, 0.22, -19.95, 1.25, 43.2, new THREE.MeshStandardMaterial({ color: '#9c3e2e', roughness: 0.65 })).mesh;
-  registerInteractable({ id: 'book_burnout', label: 'Dog-Eared Paperback', sublabel: '[E] Examine', mesh: bBurnout, pos: new THREE.Vector3(-19.6, 1.25, 43.2), radius: 2.2, type: 'artifact', artifactId: 'book_burnout' });
+  // Realistic Thin UV-Mapped 3D Hardcover Books resting naturally on the 3D oak shelf ledges!
+  const pageMat = new THREE.MeshStandardMaterial({ color: '#ddd4be', roughness: 0.88 });
+  function createHardcoverBook(title, author, bgHex, accentHex, x, y, z, rotY = 0, flat = true, customCoverTex = null) {
+    const bg = new THREE.Group();
+    bg.position.set(x, y, z);
+    bg.rotation.y = rotY;
+    const coverTex = customCoverTex || createBookCoverTexture(title, author, bgHex, accentHex);
+    const coverMat = new THREE.MeshStandardMaterial({ map: coverTex, roughness: 0.65 });
+    const spineMat = new THREE.MeshStandardMaterial({ color: bgHex, roughness: 0.7 });
+    if (flat) {
+      // Resting flat on a 3D walnut shelf ledge (thin realistic book proportions + inset cream pages!)
+      const pages = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.036, 0.28), pageMat);
+      const topBoard = new THREE.Mesh(new THREE.BoxGeometry(0.215, 0.006, 0.295), coverMat); topBoard.position.y = 0.021;
+      const botBoard = new THREE.Mesh(new THREE.BoxGeometry(0.215, 0.006, 0.295), spineMat); botBoard.position.y = -0.021;
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.048, 0.295), spineMat); spine.position.x = -0.105;
+      bg.add(pages, topBoard, botBoard, spine);
+    } else {
+      // Standing upright slightly pulled forward from the shelf
+      const pages = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.26, 0.19), pageMat);
+      const frontBoard = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.275, 0.205), coverMat); frontBoard.position.x = 0.021;
+      const backBoard = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.275, 0.205), spineMat); backBoard.position.x = -0.021;
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.275, 0.012), spineMat); spine.position.z = 0.102;
+      bg.add(pages, frontBoard, backBoard, spine);
+    }
+    scene.add(bg);
+    return bg;
+  }
 
-  const bSisyphus = addBox(0.25, 0.32, 0.22, -16.35, 1.25, 44.5, new THREE.MeshStandardMaterial({ color: '#3e5e52', roughness: 0.65 })).mesh;
-  registerInteractable({ id: 'book_sisyphus', label: 'Cracked Spine Volume', sublabel: '[E] Examine', mesh: bSisyphus, pos: new THREE.Vector3(-16.1, 1.25, 44.5), radius: 2.2, type: 'artifact', artifactId: 'book_sisyphus' });
+  const bBurnout = createHardcoverBook('THE BURNOUT SOCIETY', 'BYUNG-CHUL HAN', '#6e2e24', '#e8d8be', -19.92, 1.20, 43.2, 0.18, true);
+  registerInteractable({ id: 'book_burnout', label: 'Dog-Eared Paperback', sublabel: '[E] Examine', mesh: bBurnout, pos: new THREE.Vector3(-19.6, 1.22, 43.2), radius: 2.2, type: 'artifact', artifactId: 'book_burnout' });
 
-  const bLem = addBox(0.25, 0.32, 0.22, -14.8, 1.25, 48.95, new THREE.MeshStandardMaterial({ color: '#3b4d69', roughness: 0.65 })).mesh;
-  registerInteractable({ id: 'book_lem', label: 'Vintage Cloth Hardcover', sublabel: '[E] Examine', mesh: bLem, pos: new THREE.Vector3(-14.8, 1.25, 48.6), radius: 2.2, type: 'artifact', artifactId: 'book_lem' });
+  const bSisyphus = createHardcoverBook('THE MYTH OF SISYPHUS', 'ALBERT CAMUS', '#2c4840', '#dfd6c2', -16.38, 1.20, 44.5, -0.25, true);
+  registerInteractable({ id: 'book_sisyphus', label: 'Cracked Spine Volume', sublabel: '[E] Examine', mesh: bSisyphus, pos: new THREE.Vector3(-16.1, 1.22, 44.5), radius: 2.2, type: 'artifact', artifactId: 'book_sisyphus' });
 
-  const bClara = addBox(0.28, 0.06, 0.35, -19.8, 1.05, 40.0, new THREE.MeshStandardMaterial({ color: '#d4b27d', emissive: '#785524', emissiveIntensity: 0.22, roughness: 0.65 })).mesh;
-  registerInteractable({ id: 'clara_margins', label: 'Slender Volume by Lamp', sublabel: '[E] Examine', mesh: bClara, pos: new THREE.Vector3(-19.5, 1.1, 40.0), radius: 2.2, type: 'artifact', artifactId: 'clara_margins' });
+  const bLem = createHardcoverBook('SOLARIS', 'STANISLAW LEM', '#28384f', '#d4dce6', -14.8, 1.20, 48.92, 0.15, true);
+  registerInteractable({ id: 'book_lem', label: 'Vintage Cloth Hardcover', sublabel: '[E] Examine', mesh: bLem, pos: new THREE.Vector3(-14.8, 1.22, 48.6), radius: 2.2, type: 'artifact', artifactId: 'book_lem' });
+
+  const bClara = createHardcoverBook('MARGIN NOTES', 'CLARA B.', '#785a3a', '#f0e2c8', -19.92, 1.20, 40.0, -0.12, true);
+  registerInteractable({ id: 'clara_margins', label: 'Slender Volume by Lamp', sublabel: '[E] Examine', mesh: bClara, pos: new THREE.Vector3(-19.5, 1.22, 40.0), radius: 2.2, type: 'artifact', artifactId: 'clara_margins' });
 
   const egoCoverTex = createEgoTunnelCoverTexture();
-  const egoBook = addBox(0.32, 0.08, 0.42, -19.85, 1.15, 48.1, new THREE.MeshStandardMaterial({
-    map: egoCoverTex, emissive: '#a67a35', emissiveMap: egoCoverTex, emissiveIntensity: 0.24, roughness: 0.52
-  })).mesh;
+  const egoBook = createHardcoverBook('THE EGO TUNNEL', 'THOMAS METZINGER', '#dfd0b4', '#241b14', -19.90, 1.20, 48.1, 0.22, true, egoCoverTex);
   dynamic.egoTunnelMesh = egoBook;
-  registerInteractable({ id: 'ego_tunnel', label: 'Misplaced Cloth-Bound Book', sublabel: '[E] Pull From Stack', mesh: egoBook, pos: new THREE.Vector3(-19.5, 1.15, 48.1), radius: 2.3, type: 'ego_tunnel' });
+  registerInteractable({ id: 'ego_tunnel', label: 'Misplaced Cloth-Bound Book', sublabel: '[E] Pull From Stack', mesh: egoBook, pos: new THREE.Vector3(-19.5, 1.22, 48.1), radius: 2.3, type: 'ego_tunnel' });
 
   // Miles's Walnut Counter + Brass Reading Lamp, Vintage Rotary Phone & Stacked Books
   addBox(1.1, 1.0, 3.0, -13.4, 0.5, 40.8, walnutMat, true, true);

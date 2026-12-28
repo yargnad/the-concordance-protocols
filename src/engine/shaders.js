@@ -246,7 +246,7 @@ export function createGPURainMaterial() {
   };
 }
 
-// Custom GLSL Animated Rain-Streaked Architectural Glass
+// Photoreal Dark Architectural Rain-Streaked Glass Shader (subtle elongated streaks, zero opaque white dots!)
 export function createRainGlassMaterial() {
   return {
     uniforms: {
@@ -263,26 +263,35 @@ export function createRainGlassMaterial() {
       uniform float uTime;
       varying vec2 vUv;
 
-      float hash(vec2 p) {
+      float hash21(vec2 p) {
         p = fract(p * vec2(234.34, 435.345));
         p += dot(p, p + 34.23);
         return fract(p.x * p.y);
       }
 
-      void main() {
-        vec2 st = vUv * vec2(22.0, 7.0);
-        st.y += uTime * 0.45;
+      float streakLayer(vec2 uv, float t, vec2 grid) {
+        vec2 st = uv * grid;
+        float col = floor(st.x);
+        float speed = 0.22 + hash21(vec2(col, 13.7)) * 0.28;
+        st.y += t * speed + hash21(vec2(col, 5.1)) * 6.0;
         vec2 id = floor(st);
         vec2 gv = fract(st) - 0.5;
-        float n = hash(id);
-        float dropY = -sin(uTime * 1.6 + n * 6.283) * 0.32;
-        float dropX = (n - 0.5) * 0.55;
-        float d = length((gv - vec2(dropX, dropY)) * vec2(1.0, 2.2));
-        float streak = smoothstep(0.14, 0.02, d);
-        float trail = smoothstep(0.05, 0.0, abs(gv.x - dropX)) * smoothstep(dropY, 0.5, gv.y) * 0.25;
-        vec3 tint = vec3(0.58, 0.72, 0.82);
-        float alpha = 0.14 + (streak * 0.34 + trail * 0.22);
-        gl_FragColor = vec4(tint + vec3(streak * 0.28), alpha);
+        float n = hash21(id);
+        float xOff = (n - 0.5) * 0.55 + sin(st.y * 1.4 + n * 6.28) * 0.08;
+        float dx = abs(gv.x - xOff);
+        float dropHead = smoothstep(0.055, 0.012, length(vec2(dx * 2.4, (gv.y + 0.22) * 1.1)));
+        float trail = smoothstep(0.022, 0.004, dx) * smoothstep(-0.22, 0.45, gv.y) * smoothstep(0.5, 0.15, gv.y) * 0.35;
+        return (dropHead * 0.55 + trail) * step(0.45, n);
+      }
+
+      void main() {
+        float s1 = streakLayer(vUv, uTime, vec2(26.0, 5.5));
+        float s2 = streakLayer(vUv + vec2(0.37, 0.19), uTime * 0.82, vec2(44.0, 8.5)) * 0.65;
+        float streak = clamp(s1 + s2, 0.0, 1.0);
+        vec3 tint = mix(vec3(0.06, 0.10, 0.14), vec3(0.52, 0.66, 0.78), streak * 0.46);
+        tint += vec3(0.28, 0.19, 0.09) * streak * (1.0 - vUv.y) * 0.32;
+        float alpha = 0.12 + streak * 0.20;
+        gl_FragColor = vec4(tint, alpha);
       }
     `,
     transparent: true,
