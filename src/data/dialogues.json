@@ -202,5 +202,33 @@
         ]
       }
     }
+  },
+  "intercom_panel": {
+    "speaker": "BUILDING 04 INTERCOM",
+    "voice": "neighbor",
+    "meta": "ANALOG VESTIBULE CALLBOX // 6 UNITS",
+    "start": "menu",
+    "nodes": {
+      "menu": {
+        "text": "Six tarnished brass call buttons hum softly behind scratched plexiglass. Static crackles through the speaker grille.",
+        "choices": [
+          { "label": "[Buzz Unit 1B — D. Mercer (Sync 91.8%)]", "syncDelta": 0.0, "next": "unit_1b" },
+          { "label": "[Buzz Unit 2A — R. Sato (Sync 84.6%)]", "syncDelta": 0.0, "next": "unit_2a" },
+          { "label": "[Step away from the callbox]", "syncDelta": 0.0, "next": null }
+        ]
+      },
+      "unit_1b": {
+        "text": "A crisp, breathless voice snaps through the static: \"Who is this? I'm rehearsing my Digital Debutante wellness affirmation! If you're from Legacy Tier C, don't drag my household average down—my Zephyr transfer clears next month!\"",
+        "choices": [
+          { "label": "\"Sorry to interrupt your performance, Mercer.\"", "syncDelta": -0.2, "next": "menu" }
+        ]
+      },
+      "unit_2a": {
+        "text": "A low, tired chuckle crackles over a faint analog synthesizer drone in the background: \"Jonas? Still awake? Hey—if you walk past the old noodle stall on 4th Street, a couple of Zephyr grid techs left a busted slate on the counter an hour ago. Keep your Echo quiet if you go looking.\"",
+        "choices": [
+          { "label": "\"Appreciate the heads-up, Sato. Keep making noise.\"", "syncDelta": -0.1, "next": "menu" }
+        ]
+      }
+    }
   }
 }

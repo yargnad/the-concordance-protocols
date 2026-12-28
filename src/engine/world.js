@@ -43,6 +43,8 @@ export function buildWorld(scene) {
     unit2bDoor: null,
     unit2bCollider: null,
     unit2bSeal: null,
+    archiveDoor: null,
+    archiveCollider: null,
     egoTunnelMesh: null,
     wineGlassMesh: null,
     claraMesh: null,
@@ -435,6 +437,44 @@ export function buildWorld(scene) {
     dialogueId: 'neighbor_3a'
   });
 
+  // Building 04 Brass 6-Unit Mailbox Bank & Intercom Callbox (West hallway wall)
+  const brassMat = new THREE.MeshStandardMaterial({ color: '#9c7e4c', roughness: 0.36, metalness: 0.78 });
+  const mail2b = addBox(0.14, 0.55, 0.75, -5.82, 1.48, 9.7, brassMat, false).mesh;
+  registerInteractable({
+    id: 'mailbox_2b',
+    label: 'Brass Mailboxes (Slot 2B)',
+    sublabel: '[E] Check Uncollected Mail',
+    mesh: mail2b,
+    pos: new THREE.Vector3(-5.6, 1.48, 9.7),
+    radius: 2.1,
+    type: 'artifact',
+    artifactId: 'mailbox_2b'
+  });
+
+  const mail3b = addBox(0.14, 0.55, 0.75, -5.82, 1.48, 10.6, brassMat, false).mesh;
+  registerInteractable({
+    id: 'mailbox_jonas',
+    label: 'Brass Mailboxes (Slot 3B — Jonas)',
+    sublabel: '[E] Check Mail',
+    mesh: mail3b,
+    pos: new THREE.Vector3(-5.6, 1.48, 10.6),
+    radius: 2.1,
+    type: 'artifact',
+    artifactId: 'mailbox_jonas'
+  });
+
+  const intercomBox = addBox(0.12, 0.42, 0.32, -5.82, 1.45, 11.4, steelMat, false).mesh;
+  registerInteractable({
+    id: 'intercom_panel',
+    label: 'Building 04 Intercom Callbox',
+    sublabel: '[E] Buzz Residents',
+    mesh: intercomBox,
+    pos: new THREE.Vector3(-5.6, 1.45, 11.4),
+    radius: 2.1,
+    type: 'dialogue',
+    dialogueId: 'intercom_panel'
+  });
+
   // Maintenance Notice Board
   const boardMesh = addBox(0.1, 0.85, 1.2, 5.82, 1.55, 7.2, walnutMat, false).mesh;
   addBox(0.04, 0.32, 0.26, 5.76, 1.58, 7.2, magMat, false);
@@ -524,15 +564,98 @@ export function buildWorld(scene) {
     dynamic.puddles.push(reflector);
   }
 
-  // Brutalist street facades
+  // Brutalist street facades (leaving open East Maintenance Alley at z: 15..20!)
   addBox(5.5, 12, 0.5, -8.75, 6, 14, facadeMat, true);
   addBox(5.5, 12, 0.5, 8.75, 6, 14, facadeMat, true);
   addBox(12, 8.4, 0.5, 0, 7.8, 14, facadeMat, false);
-  addBox(1, 16, 40, 11.5, 8, 34, facadeMat, true);
+  // East street facade south of alley (z: 20..54)
+  addBox(1, 16, 34, 11.5, 8, 37, facadeMat, true);
   addBox(24, 1.2, 0.6, 0, 0.6, 53.5, darkMetalMat, true);
   addBox(1, 16, 24, -11, 8, 26, facadeMat, true);
   addBox(1, 16, 4, -11, 8, 52, facadeMat, true);
   addBox(1, 12, 12, -11, 9.6, 44, facadeMat, false);
+
+  // =========================================================================
+  // EAST MAINTENANCE ALLEY (x: 11..21, z: 14.5..20) — HIDDEN DEAD-DROP!
+  // =========================================================================
+  addBox(10.5, 0.2, 6, 16.2, -0.1, 17.5, asphaltMat, false);
+  addBox(10.5, 10, 0.4, 16.2, 5, 14.6, facadeMat, true);
+  addBox(10.5, 10, 0.4, 16.2, 5, 20.2, facadeMat, true);
+  addBox(0.4, 10, 6, 21.2, 5, 17.5, facadeMat, true);
+  const alleyLight = new THREE.PointLight('#ff9d47', 10, 14, 1.5);
+  alleyLight.position.set(17.5, 3.6, 17.4);
+  scene.add(alleyLight);
+  // Dumpster & Cast-Iron Steam Pipe + Hidden Rusted Mint Tin Dead-Drop
+  addBox(1.8, 1.25, 1.2, 19.6, 0.62, 19.1, darkMetalMat, true, true);
+  const steamPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 4.8, 10), darkMetalMat);
+  steamPipe.position.set(20.6, 2.4, 15.6);
+  scene.add(steamPipe);
+  const alleySteam = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 3.2), steamMat);
+  alleySteam.position.set(20.4, 1.6, 15.6);
+  scene.add(alleySteam);
+  const tinDrop = addBox(0.24, 0.08, 0.18, 20.3, 0.95, 15.8, brassMat, false).mesh;
+  registerInteractable({
+    id: 'alley_deaddrop',
+    label: 'Rusted Mint Tin (Behind Steam Pipe)',
+    sublabel: '[E] Open Dead-Drop',
+    mesh: tinDrop,
+    pos: new THREE.Vector3(20.1, 1.0, 15.8),
+    radius: 2.3,
+    type: 'artifact',
+    artifactId: 'alley_deaddrop'
+  });
+
+  // =========================================================================
+  // CLOSED "SYNTH-BROTH NOODLE COUNTER" (West Sidewalk, z = 33.5)
+  // =========================================================================
+  addBox(2.0, 0.14, 4.2, -9.8, 2.95, 33.5, darkMetalMat, false);
+  const noodleGlow = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 3.6), new THREE.MeshBasicMaterial({ color: '#ffae52' }));
+  noodleGlow.position.set(-8.85, 2.86, 33.5);
+  scene.add(noodleGlow);
+  const noodleLight = new THREE.PointLight('#ff9e42', 8.5, 10, 1.5);
+  noodleLight.position.set(-8.4, 2.4, 33.5);
+  scene.add(noodleLight);
+  addBox(1.3, 1.0, 3.6, -9.9, 0.5, 33.5, steelMat, true, true);
+  // Two wet rain-beaded stools
+  for (const sz of [32.6, 34.4]) {
+    const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.65, 10), darkMetalMat);
+    stool.position.set(-8.6, 0.32, sz);
+    scene.add(stool);
+  }
+  const noodleSlate = addBox(0.26, 0.04, 0.18, -9.45, 1.03, 33.2, new THREE.MeshStandardMaterial({
+    color: '#9ecae0', emissive: '#4d829e', emissiveIntensity: 0.65
+  })).mesh;
+  registerInteractable({
+    id: 'noodle_slate',
+    label: 'Cracked Wrist-Slate on Counter',
+    sublabel: '[E] Read Cached Transcript',
+    mesh: noodleSlate,
+    pos: new THREE.Vector3(-9.2, 1.1, 33.2),
+    radius: 2.4,
+    type: 'artifact',
+    artifactId: 'noodle_slate'
+  });
+
+  // =========================================================================
+  // SHUTTERED "OLD DISTRICT TRANSIT — LINE 04" SUBWAY GATE (East Sidewalk, z = 44)
+  // =========================================================================
+  addBox(0.9, 3.0, 4.2, 10.6, 1.5, 44, darkMetalMat, true);
+  const subSign = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, 3.4), new THREE.MeshBasicMaterial({ color: '#e07a52' }));
+  subSign.position.set(10.1, 2.82, 44);
+  scene.add(subSign);
+  const subBoard = addBox(0.12, 1.1, 1.4, 10.12, 1.55, 44, new THREE.MeshStandardMaterial({
+    color: '#b8c8d4', emissive: '#455a69', emissiveIntensity: 0.45
+  }), false).mesh;
+  registerInteractable({
+    id: 'subway_schedule',
+    label: 'Line 04 Transit Schedule Board',
+    sublabel: '[E] Read Bulletin',
+    mesh: subBoard,
+    pos: new THREE.Vector3(9.7, 1.55, 44),
+    radius: 2.5,
+    type: 'artifact',
+    artifactId: 'subway_schedule'
+  });
 
   // Parked Rain-Slicked Brutalist Sedan on 4th Street (clickable!)
   const carGroup = new THREE.Group();
@@ -697,7 +820,10 @@ export function buildWorld(scene) {
   addBox(10, 0.2, 12, -16, -0.1, 44, bookshopFloorMat, false);
   addBox(10, 0.2, 12, -16, 3.6, 44, walnutMat, false);
   addBox(0.3, 3.6, 12, -21, 1.8, 44, walnutMat, true);
-  addBox(10, 3.6, 0.3, -16, 1.8, 38, walnutMat, true);
+  // North wall split for Secret Archive doorway (opening at x: -19.0..-17.4, z: 38)
+  addBox(2.0, 3.6, 0.3, -20.0, 1.8, 38, walnutMat, true);
+  addBox(6.4, 3.6, 0.3, -14.2, 1.8, 38, walnutMat, true);
+  addBox(1.6, 1.1, 0.3, -18.2, 3.05, 38, walnutMat, false);
   addBox(10, 3.6, 0.3, -16, 1.8, 50, walnutMat, true);
 
   const pendantCoords = [[-14, 42], [-18, 46.8]];
@@ -714,18 +840,52 @@ export function buildWorld(scene) {
   addBox(6.4, 3.0, 0.7, -16.8, 1.5, 49.4, bookshelfMat, true, true);
   addBox(0.7, 2.6, 4.4, -16.8, 1.3, 44.5, bookshelfMat, true, true);
 
-  // Back-room archive door (hidden behind north-west corner of shop)
-  const backDoor = addBox(1.15, 2.35, 0.14, -18.2, 1.18, 38.2, walnutMat, false).mesh;
+  // Unlockable Back-Room Archive Door (opens on Night 2 w/ Clara's trust + Margin Notes, or Night 3!)
+  const archDoorObj = addBox(1.55, 2.5, 0.16, -18.2, 1.25, 38.0, walnutMat, true);
+  dynamic.archiveDoor = archDoorObj.mesh;
+  dynamic.archiveCollider = archDoorObj.collider;
   registerInteractable({
     id: 'archive_door',
     label: 'Unmarked Oak Door',
-    sublabel: '[E] Check Latch',
-    mesh: backDoor,
-    pos: new THREE.Vector3(-18.2, 1.3, 38.5),
-    radius: 2.2,
-    type: 'flavor',
-    flavorText: 'Heavy oak, bolted from inside. Faint scent of cedar and old glue drifts through the threshold. Miles keeps whatever is back here strictly off the ledger.'
+    sublabel: '[E] Check Brass Latch',
+    mesh: archDoorObj.mesh,
+    pos: new THREE.Vector3(-18.2, 1.3, 38.4),
+    radius: 2.3,
+    type: 'archive_door'
   });
+
+  // =========================================================================
+  // BAINBRIDGE SECRET ARCHIVE ROOM (x: -21..-11, z: 31..38)
+  // =========================================================================
+  addBox(10, 0.2, 7, -16, -0.1, 34.5, bookshopFloorMat, false);
+  addBox(10, 0.2, 7, -16, 3.6, 34.5, walnutMat, false);
+  addBox(0.3, 3.6, 7, -21, 1.8, 34.5, walnutMat, true);
+  addBox(0.3, 3.6, 7, -11, 1.8, 34.5, walnutMat, true);
+  addBox(10, 3.6, 0.3, -16, 1.8, 31, walnutMat, true);
+  addBox(9.2, 3.0, 0.7, -16, 1.5, 31.5, bookshelfMat, true, true);
+
+  // Emerald banker's lamp warm sanctuary glow
+  const archiveLight = new THREE.PointLight('#7ee0a8', 10, 14, 1.4);
+  archiveLight.position.set(-15.5, 2.2, 34.2);
+  scene.add(archiveLight);
+  addBox(3.4, 0.82, 1.35, -15.5, 0.41, 34.2, walnutMat, true, true);
+
+  // 1. Original Signed 2057 Team Hybrid Charter
+  const charterMesh = addBox(0.42, 0.04, 0.52, -16.6, 0.85, 34.2, new THREE.MeshStandardMaterial({ color: '#e6dec8', roughness: 0.7 })).mesh;
+  registerInteractable({ id: 'archive_charter', label: 'Cream Linen Folio (2057)', sublabel: '[E] Read Charter', mesh: charterMesh, pos: new THREE.Vector3(-16.6, 0.9, 34.2), radius: 2.3, type: 'artifact', artifactId: 'archive_charter' });
+
+  // 2. Miles's 1970s Mechanical Typewriter
+  const typeMesh = addBox(0.46, 0.22, 0.42, -15.5, 0.93, 34.2, darkMetalMat).mesh;
+  registerInteractable({ id: 'archive_typewriter', label: 'Mechanical Typewriter', sublabel: '[E] Read Rolled Page', mesh: typeMesh, pos: new THREE.Vector3(-15.5, 1.0, 34.2), radius: 2.3, type: 'artifact', artifactId: 'archive_typewriter' });
+
+  // 3. Dusty Reel-to-Reel Tape Deck (plays voiced 2056 broadcast!)
+  const tapeMesh = addBox(0.54, 0.32, 0.34, -14.3, 0.98, 34.2, steelMat).mesh;
+  registerInteractable({ id: 'archive_tape', label: 'Reel-to-Reel Tape Deck', sublabel: '[E] Play 2056 Magnetic Tape', mesh: tapeMesh, pos: new THREE.Vector3(-14.3, 1.0, 34.2), radius: 2.3, type: 'archive_tape' });
+
+  // 4. The Society of the Spectacle (Guy Debord)
+  const debordMesh = addBox(0.28, 0.07, 0.36, -12.6, 0.85, 32.3, new THREE.MeshStandardMaterial({ color: '#7a2e2e', roughness: 0.7 })).mesh;
+  addBox(0.8, 0.8, 0.8, -12.6, 0.4, 32.3, walnutMat, true);
+  registerInteractable({ id: 'archive_spectacle', label: 'Crimson Hardcover', sublabel: '[E] Examine', mesh: debordMesh, pos: new THREE.Vector3(-12.6, 0.95, 32.3), radius: 2.3, type: 'artifact', artifactId: 'archive_spectacle' });
 
   const bBurnout = addBox(0.25, 0.32, 0.22, -19.95, 1.25, 43.2, new THREE.MeshStandardMaterial({ color: '#9c3e2e', roughness: 0.65 })).mesh;
   registerInteractable({ id: 'book_burnout', label: 'Dog-Eared Paperback', sublabel: '[E] Examine', mesh: bBurnout, pos: new THREE.Vector3(-19.6, 1.25, 43.2), radius: 2.2, type: 'artifact', artifactId: 'book_burnout' });

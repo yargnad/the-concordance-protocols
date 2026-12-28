@@ -394,7 +394,7 @@ function adjustSync(delta, reason = '') {
 }
 
 function updateObjective() {
-  elPillLedger.textContent = `[L] LEDGER (${state.collectedArtifacts.size}/15)`;
+  elPillLedger.textContent = `[L] LEDGER (${state.collectedArtifacts.size}/25)`;
   saveGame();
 }
 
@@ -820,6 +820,27 @@ function triggerInteract(item) {
     if (!footprints.length) footprints.push('• Remarkable discipline: Citizen Jonas K. left almost zero physical traces in District 04.');
     pushEcho('THORNE FORENSICS: ' + footprints.join(' '), 'hau');
     voices.speak('Recovered District 04 telemetry. ' + footprints.join(' '), 'miles');
+  } else if (item.type === 'archive_door') {
+    if (state.flags.archive_open) {
+      pushEcho('The oak archive door stands ajar.', '');
+      return;
+    }
+    const canOpen = (state.flags.clara_trust && state.flags.quest_margins) || state.flags.is_night2_or_3 || state.flags.is_night3;
+    if (canOpen) {
+      state.flags.archive_open = true;
+      sound.playKeypadBeep(true);
+      if (world.dynamic.archiveDoor) world.dynamic.archiveDoor.position.x -= 1.45;
+      const idx = world.colliders.indexOf(world.dynamic.archiveCollider);
+      if (idx !== -1) world.colliders.splice(idx, 1);
+      pushEcho('You press the concealed brass latch Clara described. The heavy oak door glides open into Miles\'s hidden archive.', 'hau');
+      saveGame();
+    } else {
+      sound.playKeypadBeep(false);
+      pushEcho('Heavy oak, latched from inside. Faint cedar and warm lamp light leak beneath the threshold. Someone here knows how it opens.', '');
+    }
+  } else if (item.type === 'archive_tape') {
+    showArtifact('archive_tape');
+    voices.speak("They promised the algorithms would end loneliness and outrage. Instead, they turned contempt into currency and performance into a prison. If the new Hybrid system remembers what it means to doubt itself, maybe we have a chance. If it forgets—build the new world in the shell of the old.", 'miles');
   } else if (item.type === 'kaelen_tapes') {
     const fpText = state.flags.unit2b_open
       ? 'Breached Unit 2B seal, off-grid utility taps, and Bainbridge Books telemetry gap.'
@@ -1080,6 +1101,8 @@ function detectZone(x, z) {
   if (z < 4) return { id: 'apartment', label: "JONAS'S APARTMENT · 3F", surface: 'concrete' };
   if (z < 14 && x > 6) return { id: 'unit2b', label: 'UNIT 2B · SEALED ARCHITECT', surface: 'concrete' };
   if (z < 14) return { id: 'hallway', label: 'BUILDING 04 · HALLWAY', surface: 'concrete' };
+  if (x > 11 && z >= 14 && z <= 21) return { id: 'street', label: '4TH STREET · EAST MAINTENANCE ALLEY', surface: 'wet' };
+  if (x < -11 && z >= 31 && z < 38) return { id: 'bookshop', label: 'BAINBRIDGE · SECRET ARCHIVE', surface: 'wood' };
   if (x < -11 && z >= 38 && z <= 50) return { id: 'bookshop', label: 'BAINBRIDGE BOOKS · SANCTUARY', surface: 'wood' };
   return { id: 'street', label: 'OLD DISTRICT · 4TH STREET', surface: 'wet' };
 }

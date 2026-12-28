@@ -113,12 +113,12 @@ html, body {
 .zone-tag {
   font-family: ui-monospace, monospace; font-size: 11px; letter-spacing: 0.2em;
   color: var(--accent-cool); background: rgba(10, 14, 19, 0.72);
-  border-left: 2px solid var(--accent-cool); padding: 5px 10px;
+  border-left: 2px solid var(--accent-cool); padding: 5px 10px; white-space: nowrap;
 }
 .fps-tag {
   font-family: ui-monospace, monospace; font-size: 10px; letter-spacing: 0.14em;
   color: var(--accent-amber); background: rgba(10, 14, 19, 0.72);
-  border: 1px solid var(--border-warm); padding: 5px 8px;
+  border: 1px solid var(--border-warm); padding: 5px 8px; white-space: nowrap;
 }
 .objective-box { background: rgba(10, 14, 19, 0.68); border: 1px solid var(--border-cool); padding: 10px 14px; backdrop-filter: blur(6px); }
 .obj-label { font-family: ui-monospace, monospace; font-size: 9px; letter-spacing: 0.2em; color: var(--text-dim); margin-bottom: 4px; }
