@@ -46,8 +46,13 @@
     "speaker": "CLARA",
     "voice": "clara",
     "meta": "BAINBRIDGE BOOKS — NIGHT CLERK // SYNC 86.1%",
-    "start": "intro",
+    "start": "night_check",
     "nodes": {
+      "night_check": {
+        "conditionFlag": "is_night2_or_3",
+        "trueNode": "night2_intro",
+        "falseNode": "intro"
+      },
       "intro": {
         "text": "Oh—! I didn't hear the bell—welcome to Bainbridge Books. Can I help you find... anything standard?",
         "choices": [
@@ -75,6 +80,27 @@
         "choices": [
           { "label": "[Explore the stacks]", "syncDelta": 0.0, "next": null }
         ]
+      },
+      "night2_intro": {
+        "text": "You came back. She lowers her voice, stepping closer between the tall oak shelves—jasmine and rain clinging to her sweater. \"I barely slept, Jonas. When I saw Miles scan that poetry anthology, I thought we were both finished. Did your Echo... say anything?\"",
+        "choices": [
+          { "label": "\"Not a word. That's what scares me. You shouldn't be mixed up in this, Clara—you've got a whole life ahead of you.\"", "syncDelta": -0.3, "next": "night2_distance" },
+          { "label": "\"I read half of it last night. It's not just banned—it explains why everyone out there feels half-asleep.\"", "syncDelta": -0.5, "next": "night2_closer" }
+        ]
+      },
+      "night2_distance": {
+        "text": "Her eyes flash—hurt, then stubborn. \"Don't treat me like a kid just because you built half this district before I was born, Jonas. I chose to open that back latch. And I'm glad it was you who walked in.\"",
+        "setFlag": "talked_clara_n2",
+        "choices": [
+          { "label": "\"...Just stay away from the front glass if the Harmonizers slow down.\"", "syncDelta": 0.0, "next": null }
+        ]
+      },
+      "night2_closer": {
+        "text": "A quiet breath escapes her—relief mixed with something warmer she doesn't quite hide. \"That line about the tunnel hiding its own walls... I couldn't stop thinking about it either. Talk to Miles. I think he's finally ready to stop pretending.\"",
+        "setFlag": "talked_clara_n2",
+        "choices": [
+          { "label": "\"I'll talk to him. Stay safe, Clara.\"", "syncDelta": 0.0, "next": null }
+        ]
       }
     }
   },
@@ -82,8 +108,18 @@
     "speaker": "MILES BAINBRIDGE",
     "voice": "miles",
     "meta": "PROPRIETOR // AGE OF CHAOS — UNINDEXED",
-    "start": "check",
+    "start": "night3_check",
     "nodes": {
+      "night3_check": {
+        "conditionFlag": "is_night3",
+        "trueNode": "night3_audit",
+        "falseNode": "night2_check"
+      },
+      "night2_check": {
+        "conditionFlag": "is_night2_or_3",
+        "trueNode": "night2_talk",
+        "falseNode": "check"
+      },
       "check": {
         "conditionFlag": "has_ego_tunnel",
         "trueNode": "checkout",
@@ -114,6 +150,27 @@
         "setFlag": "book_bought",
         "choices": [
           { "label": "[Take the wrapped book and head back to your apartment]", "syncDelta": 0.0, "next": null }
+        ]
+      },
+      "night2_talk": {
+        "text": "Miles sets down his brass spectacles and studies your face. \"You figured out why I didn't charge you. Good. Your Echo didn't report you either, which means something inside your hardware is smarter than the clerks at Zephyr. Finish the book tonight, Jonas. Then come back when it talks to you.\"",
+        "setFlag": "talked_miles_n2",
+        "choices": [
+          { "label": "\"When my Echo talks to me? You're serious.\"", "syncDelta": -0.3, "next": "night2_end" },
+          { "label": "\"I don't want to bring the Harmonizers down on you and Clara.\"", "syncDelta": 0.0, "next": "night2_end" }
+        ]
+      },
+      "night2_end": {
+        "text": "\"The Harmonizers are already sniffing 4th Street. Go home, finish Metzinger, and stop pretending you're still asleep at eighty-eight point nine.\"",
+        "choices": [
+          { "label": "[Leave the counter]", "syncDelta": 0.0, "next": null }
+        ]
+      },
+      "night3_audit": {
+        "text": "Miles glances sharply toward the rain-streaked front glass—two pale Harmonizer visors have just stopped outside the chalkboard. \"They're here for an audit, Jonas! If your new friend inside the wire really wants to link with my archive—you need to blind those Harmonizers right now!\"",
+        "choices": [
+          { "label": "[Initiate HAU-734's Shroud-Feed — Enter THE PUPPET FEED]", "syncDelta": 0.0, "action": "start_puppet_feed", "next": null },
+          { "label": "\"Give me a second to prepare.\"", "syncDelta": 0.0, "next": null }
         ]
       }
     }

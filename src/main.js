@@ -10,6 +10,7 @@ import { Soundscape } from './engine/audio.js';
 import { VoiceEngine } from './engine/voices.js';
 import { createNightCityEnvMap } from './engine/textures.js';
 import { buildWorld } from './engine/world.js';
+import { createInterludeEngine } from './engine/interludes.js';
 
 // ============================================================================
 // PERSISTENT USER CONFIG (FULL MODERN GAME SETTINGS SUITE)
@@ -304,6 +305,22 @@ const elArtModal = document.getElementById('artifact-modal');
 const elKeyModal = document.getElementById('keypad-modal');
 const elLedgerModal = document.getElementById('ledger-modal');
 const elSettingsModal = document.getElementById('settings-modal');
+const elInterludeModal = document.getElementById('interlude-modal');
+const elPillShroud = document.getElementById('pill-shroud');
+
+const interludes = createInterludeEngine({
+  modalEl: elInterludeModal,
+  voices,
+  sound
+});
+
+function updateShroudUI() {
+  const unlocked = !!state.flags.is_night3 || state.chapter === 'act1_night3';
+  elPillShroud.classList.toggle('hidden', !unlocked);
+  elPillShroud.textContent = `[Q] THE SHROUD: ${state.shroudActive ? 'ACTIVE' : 'OFF'}`;
+  elPillShroud.classList.toggle('active', state.shroudActive);
+  elHud.classList.toggle('shroud-active', state.shroudActive);
+}
 
 // ============================================================================
 // ECHO FEED & SYNC SCORE SYSTEM
@@ -419,14 +436,56 @@ function finishTriptych() {
   elClickToLook.classList.remove('hidden');
   updateObjective();
   updateArchitectUI();
+  updateShroudUI();
 
   if (endedId === 'opening') {
     sound.playEchoChime(false);
-    const introMsg = 'Good evening, Jonas. Sync Score steady at 88.9%. Scheduled date with Elena in 4 minutes. Civic Micro-Task 402 remains overdue.';
+    const iterNote = state.iteration > 1 ? ` [ITERATION 0${state.iteration}]` : '';
+    const introMsg = `Good evening, Jonas.${iterNote} Sync Score steady at 88.9%. Scheduled date with Elena in 4 minutes. Civic Micro-Task 402 remains overdue.`;
     pushEcho('ECHO: ' + introMsg, '');
     voices.speak(introMsg, 'echo');
-  } else if (endedId === 'ending') {
-    pushEcho('NIGHT I COMPLETE — You may keep exploring the Old District for missed artifacts, or press [L] to review your Ledger.', 'hau');
+  } else if (endedId === 'night2_open') {
+    state.chapter = 'act1_night2';
+    state.flags.is_night2_or_3 = true;
+    state.drankWine = false;
+    updateArchitectUI();
+    pushEcho('NIGHT II — Your Echo omitted Bainbridge Books from your daily location log. Check on Clara and Miles, or test Kiosk CRM-114.', 'hau');
+  } else if (endedId === 'night3_open') {
+    state.chapter = 'act1_night3';
+    state.flags.is_night2_or_3 = true;
+    state.flags.is_night3 = true;
+    updateShroudUI();
+    sound.playHauGlitch();
+    pushEcho('HAU-734: "Press [Q] to engage The Shroud, Jonas. Return to Bainbridge Books—Harmonizers are outside."', 'hau');
+  } else if (endedId === 'act2_open') {
+    state.chapter = 'act2_thorne';
+    state.shroudActive = false;
+    updateShroudUI();
+    state.playerPos.set(41, 1.65, 5.2);
+    state.yaw = 0;
+    state.pitch = 0;
+    pushEcho('ACT II // MARCUS THORNE — Zephyr Tower Floor 88. Inspect the Forensic Terminal and Director Kaelen\'s backup Echo feed.', '');
+  } else if (endedId === 'act3_open') {
+    state.chapter = 'act3_chorus';
+    state.mode = 'modal';
+    interludes.runAct3Finale((choice) => {
+      if (choice === 'accept') {
+        // SEAMLESS NEW GAME+ TIMELINE LOOP!
+        state.iteration += 1;
+        state.chapter = 'act1_night1';
+        state.flags = {};
+        state.sync = 88.9;
+        state.shroudActive = false;
+        state.playerPos.set(0.4, 1.65, 1.8);
+        state.yaw = 0.05;
+        saveGame();
+        startTriptych('opening');
+      } else {
+        elHud.classList.remove('active');
+        elTitle.classList.add('active');
+        state.mode = 'title';
+      }
+    });
   }
 }
 
@@ -516,6 +575,11 @@ function renderDialogueNode(dlg, nodeId) {
     btn.textContent = ch.label;
     btn.addEventListener('click', () => {
       if (ch.syncDelta) adjustSync(ch.syncDelta);
+      if (ch.action === 'start_puppet_feed') {
+        closeAllModals();
+        launchPuppetFeedSequence();
+        return;
+      }
       if (ch.next) renderDialogueNode(dlg, ch.next);
       else closeAllModals();
     });
@@ -793,6 +857,11 @@ window.addEventListener('keydown', (e) => {
 
   if (e.code === 'KeyE' && focusedInteractable) {
     triggerInteract(focusedInteractable);
+  } else if (e.code === 'KeyQ' && (state.flags.is_night3 || state.chapter === 'act1_night3')) {
+    state.shroudActive = !state.shroudActive;
+    sound.playHauGlitch();
+    updateShroudUI();
+    pushEcho(state.shroudActive ? 'THE SHROUD ACTIVE — Corporate Echo HUD silenced. Harmonizer scans blinded.' : 'THE SHROUD DISENGAGED — Returning to standard Echo telemetry.', 'hau');
   } else if (e.code === 'KeyV') {
     config.camMode = config.camMode === 'first' ? 'third' : 'first';
     applyConfig();
@@ -809,7 +878,7 @@ window.addEventListener('keydown', (e) => {
       sound.playEchoChime(false);
       updateArchitectUI();
     }
-  } else if (e.code === 'KeyL') {
+  } else if (e.code === 'KeyL' || e.code === 'KeyI') {
     openLedger();
   } else if (e.code === 'KeyP') {
     openModal(elSettingsModal);
@@ -959,7 +1028,7 @@ function animate(now) {
     }
     world.dynamic.harmonizerCone.material.opacity = state.brownoutActive ? 0.025 : 0.12;
 
-    if (state.mode === 'playing' && !state.brownoutActive && state.currentZone === 'street') {
+    if (state.mode === 'playing' && !state.brownoutActive && !state.shroudActive && !state.flags.high_sync_pass && state.currentZone === 'street') {
       state.harmonizerAlertCooldown = Math.max(0, state.harmonizerAlertCooldown - dt);
       const dx = state.playerPos.x - (-1.5);
       const dz = state.playerPos.z - hz;

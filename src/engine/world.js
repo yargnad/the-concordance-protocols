@@ -727,6 +727,59 @@ export function buildWorld(scene) {
   registerInteractable({ id: 'clara_npc', label: 'Night Clerk', sublabel: '[E] Speak', mesh: clara.group, pos: new THREE.Vector3(-18.6, 1.35, 47.0), radius: 2.8, type: 'dialogue', dialogueId: 'clara' });
 
   // =========================================================================
+  // ZONE 5 (ACT II — MARCUS THORNE): ZEPHYR TOWER FLOOR 88 (x: 34..48, z: -8..8)
+  // Sterile bone-white Gattaca brutalism — stark contrast to the Old District
+  // =========================================================================
+  const zephyrWhiteMat = new THREE.MeshStandardMaterial({ color: '#dce4ea', roughness: 0.24, metalness: 0.15 });
+  const zephyrFloorMat = new THREE.MeshPhysicalMaterial({ color: '#cfd9e0', roughness: 0.14, metalness: 0.25, clearcoat: 0.8 });
+  addBox(14, 0.2, 16, 41, -0.1, 0, zephyrFloorMat, false);
+  addBox(14, 0.2, 16, 41, 4.4, 0, zephyrWhiteMat, false);
+  addBox(0.3, 4.4, 16, 34, 2.2, 0, zephyrWhiteMat, true);
+  addBox(0.3, 4.4, 16, 48, 2.2, 0, zephyrWhiteMat, true);
+  addBox(14, 4.4, 0.3, 41, 2.2, 8, zephyrWhiteMat, true);
+  // North panoramic dark glass overlooking the storm
+  addBox(14, 0.8, 0.3, 41, 0.4, -8, zephyrWhiteMat, true);
+  addBox(14, 3.6, 0.1, 41, 2.6, -8, glassMat, false);
+
+  const zLight1 = new THREE.PointLight('#eaf4fc', 16, 20, 1.2); zLight1.position.set(41, 3.8, -2);
+  const zLight2 = new THREE.PointLight('#d4e6f5', 14, 20, 1.2); zLight2.position.set(41, 3.8, 4);
+  scene.add(zLight1, zLight2);
+
+  // Sleek sterile monolith pillars
+  addBox(0.9, 4.4, 0.9, 36.8, 2.2, -3, zephyrWhiteMat, true);
+  addBox(0.9, 4.4, 0.9, 45.2, 2.2, -3, zephyrWhiteMat, true);
+  addBox(0.9, 4.4, 0.9, 36.8, 2.2, 3, zephyrWhiteMat, true);
+  addBox(0.9, 4.4, 0.9, 45.2, 2.2, 3, zephyrWhiteMat, true);
+
+  // District 04 Forensic Console (shows Jonas's actual Act I footprints!)
+  const forensicDesk = addBox(2.2, 1.0, 0.9, 38.2, 0.5, -5.2, steelMat, true).mesh;
+  addBox(1.8, 0.08, 0.65, 38.2, 1.04, -5.2, new THREE.MeshStandardMaterial({ color: '#cce4f5', emissive: '#6a9ab8', emissiveIntensity: 0.7 }), false);
+  registerInteractable({
+    id: 'thorne_forensics',
+    label: 'District 04 Forensic Terminal',
+    sublabel: '[E] Review Recovered Footprints',
+    mesh: forensicDesk,
+    pos: new THREE.Vector3(38.2, 1.1, -5.2),
+    radius: 2.8,
+    type: 'thorne_forensics'
+  });
+
+  // Director Kaelen's Desk & Dormant Concordance Core + Backup Echo Feed Slate
+  addBox(2.8, 0.85, 1.2, 43.2, 0.425, -5.0, zephyrWhiteMat, true);
+  const kaelenSlate = addBox(0.38, 0.05, 0.28, 43.2, 0.88, -5.0, new THREE.MeshStandardMaterial({
+    color: '#ffe0b0', emissive: '#d99a4a', emissiveIntensity: 0.85
+  }), false).mesh;
+  registerInteractable({
+    id: 'kaelen_tapes',
+    label: "Director Kaelen's Backup Echo Feed",
+    sublabel: '[E] Load Corrupted Recording',
+    mesh: kaelenSlate,
+    pos: new THREE.Vector3(43.2, 1.0, -5.0),
+    radius: 2.8,
+    type: 'kaelen_tapes'
+  });
+
+  // =========================================================================
   // 3D RAIN PARTICLE SYSTEM
   // =========================================================================
   const maxRainCount = 2600;
