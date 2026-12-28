@@ -461,7 +461,7 @@ function finishTriptych() {
     state.chapter = 'act2_thorne';
     state.shroudActive = false;
     updateShroudUI();
-    state.playerPos.set(41, 1.65, 5.2);
+    state.playerPos.set(71, 1.65, 5.2);
     state.yaw = 0;
     state.pitch = 0;
     pushEcho('ACT II // MARCUS THORNE — Zephyr Tower Floor 88. Inspect the Forensic Terminal and Director Kaelen\'s backup Echo feed.', '');
@@ -965,6 +965,7 @@ function canMoveTo(nx, nz, radius = 0.36) {
 }
 
 function detectZone(x, z) {
+  if (x > 55) return { id: 'zephyr', label: 'ZEPHYR TOWER · FLOOR 88 (MARCUS THORNE)', surface: 'concrete' };
   if (z < 4) return { id: 'apartment', label: "JONAS'S APARTMENT · 3F", surface: 'concrete' };
   if (z < 14 && x > 6) return { id: 'unit2b', label: 'UNIT 2B · SEALED ARCHITECT', surface: 'concrete' };
   if (z < 14) return { id: 'hallway', label: 'BUILDING 04 · HALLWAY', surface: 'concrete' };
