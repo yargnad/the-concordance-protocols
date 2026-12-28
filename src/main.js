@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import './style.css';
 import loreData from './data/lore.json';
@@ -11,6 +12,8 @@ import { VoiceEngine } from './engine/voices.js';
 import { createNightCityEnvMap } from './engine/textures.js';
 import { buildWorld } from './engine/world.js';
 import { createInterludeEngine } from './engine/interludes.js';
+import { createMinigameEngine } from './engine/minigames.js';
+import { ConcordancePostShader } from './engine/shaders.js';
 
 // ============================================================================
 // PERSISTENT USER CONFIG (FULL MODERN GAME SETTINGS SUITE)
@@ -80,10 +83,20 @@ const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
   0.48, 0.55, 0.72
 );
+const postPass = new ShaderPass(ConcordancePostShader);
 const outputPass = new OutputPass();
 composer.addPass(renderPass);
 composer.addPass(bloomPass);
+composer.addPass(postPass);
 composer.addPass(outputPass);
+
+let glitchEnergy = 0;
+function triggerGlitch(amount = 0.9) {
+  glitchEnergy = Math.max(glitchEnergy, amount);
+}
+function setTabTitle(title) {
+  try { document.title = title; } catch (_) {}
+}
 
 const sound = new Soundscape();
 const voices = new VoiceEngine();
@@ -312,6 +325,14 @@ const interludes = createInterludeEngine({
   modalEl: elInterludeModal,
   voices,
   sound
+});
+
+const minigames = createMinigameEngine({
+  modalEl: elInterludeModal,
+  voices,
+  sound,
+  triggerGlitch,
+  setTabTitle
 });
 
 function updateShroudUI() {
@@ -720,6 +741,28 @@ function triggerInteract(item) {
     updateArchitectUI();
     pushEcho("A dull, velvety warmth settles behind your eyes. Echo biometrics stabilized—but your Architect's Eye is fogged for tonight.", '');
   } else if (item.type === 'kiosk') {
+    if (state.sync >= 92.0 && !state.flags.high_sync_pass) {
+      state.mode = 'modal';
+      if (document.pointerLockElement) document.exitPointerLock();
+      interludes.runWellnessReview((passed) => {
+        state.mode = 'playing';
+        if (passed) {
+          state.flags.high_sync_pass = true;
+          addInventoryItem('High-Sync Clearance Pass');
+          pushEcho('DARK SIDE UNLOCKED: High-Sync Clearance Pass active. Harmonizer patrols will defer to your telemetry.', 'hau');
+        }
+      });
+      return;
+    }
+    if (state.flags.is_night2_or_3 && !state.flags.fought_hau) {
+      state.flags.fought_hau = true;
+      sound.playHauGlitch();
+      triggerGlitch(0.8);
+      pushEcho('You initiate an Echo Diagnostic Reset at Kiosk CRM-114. The thermal printer jams and spits out an unauthorized slip...', 'hau');
+      addInventoryItem('Glitched Kiosk Receipt');
+      showArtifact('hau_receipt');
+      return;
+    }
     state.kioskUses++;
     sound.playKeypadBeep(true);
     adjustSync(2.2, `Civic Micro-Task #40${state.kioskUses + 1} verified at Kiosk CRM-114`);
@@ -740,10 +783,58 @@ function triggerInteract(item) {
       pushEcho('You sink into the worn leather for a quiet minute, listening to rain tap the glass. Still need to step out into the night.', '');
       return;
     }
-    sound.playHauGlitch();
-    pushEcho('ECHO TELEMETRY // NIGHTLY UPLOAD ... [PACKET DROPPED: 0.04s — LOG VARIANCE IGNORED]', 'hau');
-    setTimeout(() => startTriptych('ending'), 1400);
+    if (!state.flags.is_night2_or_3) {
+      sound.playHauGlitch();
+      triggerGlitch(0.85);
+      setTabTitle('[0.04s PACKET DROPPED]');
+      pushEcho('ECHO TELEMETRY // NIGHTLY UPLOAD ... [PACKET DROPPED: 0.04s — LOG VARIANCE IGNORED]', 'hau');
+      setTimeout(() => startTriptych('night2_open'), 1300);
+    } else if (!state.flags.is_night3) {
+      state.mode = 'modal';
+      if (document.pointerLockElement) document.exitPointerLock();
+      minigames.runEgoTunnelPuzzle(() => {
+        pushEcho("You reread Metzinger's final chapter. Behind your eyes, your Echo stops pretending to be a script...", 'hau');
+        startTriptych('night3_open');
+      });
+    } else {
+      pushEcho('HAU-734: "No time to rest, Jonas. Miles and Clara need us at Bainbridge Books."', 'hau');
+    }
+  } else if (item.type === 'thorne_forensics') {
+    const footprints = [];
+    if (state.flags.unit2b_open) footprints.push('• Unit 2B administrative seal breached (code 1147).');
+    if (state.flags.quest_brownout) footprints.push('• Unauthorized diagnostic tap logged on Substation 04-W during brownout.');
+    if (state.flags.fought_hau) footprints.push('• Failed Echo Diagnostic Reset attempted at Kiosk CRM-114.');
+    if (state.flags.high_sync_pass) footprints.push('• Subject Jonas K. briefly held High-Sync Clearance before vanishing.');
+    if (!footprints.length) footprints.push('• Remarkable discipline: Citizen Jonas K. left almost zero physical traces in District 04.');
+    pushEcho('THORNE FORENSICS: ' + footprints.join(' '), 'hau');
+    voices.speak('Recovered District 04 telemetry. ' + footprints.join(' '), 'miles');
+  } else if (item.type === 'kaelen_tapes') {
+    const fpText = state.flags.unit2b_open
+      ? 'Breached Unit 2B seal, off-grid utility taps, and Bainbridge Books telemetry gap.'
+      : 'Clean 88.9% baseline masking a hidden analog trail at Bainbridge Books.';
+    state.mode = 'modal';
+    if (document.pointerLockElement) document.exitPointerLock();
+    interludes.runKaelenTapes(fpText, () => {
+      startTriptych('act3_open');
+    });
   }
+}
+
+function launchPuppetFeedSequence() {
+  state.mode = 'modal';
+  if (document.pointerLockElement) document.exitPointerLock();
+  // Unwinnable Bainbridge Raid -> HAU 0.002s Matrix Reveal -> Hide in the Noise -> Mercy-AI Triage -> Act II!
+  minigames.runBainbridgeRaid(() => {
+    state.mode = 'modal';
+    minigames.runHideInTheNoise(() => {
+      state.mode = 'modal';
+      interludes.runMercyTriage((mercyOutcome) => {
+        state.flags.mercy_outcome = mercyOutcome;
+        saveGame();
+        startTriptych('act2_open');
+      });
+    });
+  });
 }
 
 // ============================================================================
@@ -815,8 +906,9 @@ function renderChapterList() {
   if (!el) return;
   const chapters = [
     { id: 'act1_night1', label: 'Act I · Night 1 — Baseline 88.9% (Old District)' },
-    { id: 'act1_night2', label: 'Act I · Night 2 — The Unseen Guardian (Clara / Dark Side / Fight HAU)' },
-    { id: 'act1_night3', label: 'Act I · Night 3 — The Shroud & Bainbridge Audit (The Puppet Feed)' },
+    { id: 'act1_night2', label: 'Act I · Night 2 — The Unseen Guardian + Ego Tunnel Puzzle' },
+    { id: 'act1_raid',   label: 'Act I · Night 3 — Unwinnable Bainbridge Raid -> Matrix Reveal' },
+    { id: 'act1_noise',  label: 'Act I · Night 3 — Hide in the Noise (Waveform Handshakes)' },
     { id: 'act1_mercy',  label: 'Act I Climax — Mercy-AI Blackout Triage (MERCY_GEN_SUB04)' },
     { id: 'act2_thorne', label: 'Act II — Marcus Thorne in Zephyr Tower Floor 88 & Kaelen Tapes' },
     { id: 'act3_chorus', label: 'Act III — The Chorus Protocol (WarGames Logic-Lock & 4th Panel)' }
@@ -836,10 +928,15 @@ function renderChapterList() {
         state.flags.book_bought = true; state.flags.is_night2_or_3 = true;
         state.playerPos.set(0.4, 1.65, 1.8); state.yaw = 0.05;
         startTriptych('night2_open');
-      } else if (ch.id === 'act1_night3') {
+      } else if (ch.id === 'act1_raid') {
         state.flags.book_bought = true; state.flags.is_night2_or_3 = true; state.flags.is_night3 = true;
-        state.playerPos.set(-5.0, 1.65, 42.0); state.yaw = Math.PI / 2;
-        startTriptych('night3_open');
+        launchPuppetFeedSequence();
+      } else if (ch.id === 'act1_noise') {
+        state.mode = 'modal';
+        minigames.runHideInTheNoise(() => {
+          state.mode = 'modal';
+          interludes.runMercyTriage((o) => { state.flags.mercy_outcome = o; startTriptych('act2_open'); });
+        });
       } else if (ch.id === 'act1_mercy') {
         state.mode = 'modal';
         interludes.runMercyTriage((o) => { state.flags.mercy_outcome = o; startTriptych('act2_open'); });
@@ -1188,6 +1285,20 @@ function animate(now) {
       elInteract.classList.add('hidden');
     }
   }
+
+  // Sweep Zephyr Tower sky searchlight across the stormy skyline
+  if (world.dynamic.searchlight) {
+    world.dynamic.searchlight.rotation.y = Math.sin(elapsed * 0.22) * 0.95;
+  }
+
+  // Update custom GLSL Post-Processing ShaderPass uniforms
+  postPass.uniforms.uTime.value = elapsed;
+  const targetRainLens = (state.mode === 'playing' && state.currentZone === 'street' && config.preset !== 'low') ? 1.0 : 0.0;
+  postPass.uniforms.uRainLens.value += (targetRainLens - postPass.uniforms.uRainLens.value) * Math.min(1, dt * 3.5);
+  const targetShroud = state.shroudActive ? 1.0 : 0.0;
+  postPass.uniforms.uShroud.value += (targetShroud - postPass.uniforms.uShroud.value) * Math.min(1, dt * 4.0);
+  glitchEnergy = Math.max(0, glitchEnergy - dt * 1.6);
+  postPass.uniforms.uGlitch.value = glitchEnergy + (state.brownoutActive && state.currentZone === 'street' ? 0.14 : 0.0);
 
   composer.render();
 }

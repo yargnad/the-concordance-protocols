@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import {
   createArchitecturalConcrete,
   createWalnutPanel,
@@ -180,6 +181,21 @@ export function buildWorld(scene) {
   zephyrGlow.position.set(-1.5, 42, -32);
   scene.add(zephyrGlow);
   dynamic.zephyrBeacon = zephyrGlow;
+
+  // Blade Runner sweeping sky searchlight from Zephyr Tower crown
+  const searchPivot = new THREE.Group();
+  searchPivot.position.set(-1.5, 62, -44);
+  const beamGeo = new THREE.ConeGeometry(8.5, 78, 20, 1, true);
+  beamGeo.translate(0, -39, 0);
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: '#c8e4f7', transparent: true, opacity: 0.055, depthWrite: false, side: THREE.DoubleSide, fog: false
+  });
+  const beam = new THREE.Mesh(beamGeo, beamMat);
+  beam.rotation.x = Math.PI * 0.36;
+  searchPivot.add(beam);
+  scene.add(searchPivot);
+  dynamic.searchlight = searchPivot;
+  dynamic.volumetricCones.push(beam);
 
   // =========================================================================
   // ZONE 1: JONAS'S 3RD-FLOOR APARTMENT (x: -6..6, z: -6..4)
@@ -488,14 +504,21 @@ export function buildWorld(scene) {
   addBox(5, 0.26, 42, -8.5, -0.08, 34, sidewalkMat, false);
   addBox(5, 0.26, 42, 8.5, -0.08, 34, sidewalkMat, false);
 
-  const puddleCoords = [[-2.4, 20, 3.2, 2.2], [2.6, 25, 2.8, 3.6], [-1.8, 34, 3.8, 2.6], [1.9, 42, 3.0, 2.8], [-3.2, 46, 2.5, 2.2]];
+  // Real-time planar mirror puddles on wet 4th Street asphalt (reflects lamps & buildings live!)
+  const puddleCoords = [[-2.4, 21, 3.6, 2.5], [2.4, 28, 3.2, 4.0], [-1.9, 36, 4.2, 3.0], [1.8, 44, 3.4, 3.2]];
   for (const [px, pz, pw, pd] of puddleCoords) {
-    const pMesh = new THREE.Mesh(new THREE.CircleGeometry(1, 20), puddleMat);
-    pMesh.rotation.x = -Math.PI / 2;
-    pMesh.scale.set(pw * 0.5, pd * 0.5, 1);
-    pMesh.position.set(px, -0.03, pz);
-    scene.add(pMesh);
-    dynamic.puddles.push(pMesh);
+    const pGeo = new THREE.CircleGeometry(1, 24);
+    const reflector = new Reflector(pGeo, {
+      clipBias: 0.003,
+      textureWidth: 256,
+      textureHeight: 256,
+      color: 0x3b4854
+    });
+    reflector.rotation.x = -Math.PI / 2;
+    reflector.scale.set(pw * 0.5, pd * 0.5, 1);
+    reflector.position.set(px, -0.025, pz);
+    scene.add(reflector);
+    dynamic.puddles.push(reflector);
   }
 
   // Brutalist street facades

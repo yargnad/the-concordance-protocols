@@ -167,10 +167,10 @@
         ]
       },
       "night3_audit": {
-        "text": "Miles glances sharply toward the rain-streaked front glass—two pale Harmonizer visors have just stopped outside the chalkboard. \"They're here for an audit, Jonas! If your new friend inside the wire really wants to link with my archive—you need to blind those Harmonizers right now!\"",
+        "text": "Miles's face goes pale as two Harmonizer visors stop outside the rain-streaked glass. \"They're coming in for an audit, Jonas! Get into the stacks—don't let their scanners tag you near the archive!\"",
         "choices": [
-          { "label": "[Initiate HAU-734's Shroud-Feed — Enter THE PUPPET FEED]", "syncDelta": 0.0, "action": "start_puppet_feed", "next": null },
-          { "label": "\"Give me a second to prepare.\"", "syncDelta": 0.0, "next": null }
+          { "label": "[Duck into the bookshelves as the front door bursts open]", "syncDelta": 0.0, "action": "start_puppet_feed", "next": null },
+          { "label": "\"Wait—give me a second.\"", "syncDelta": 0.0, "next": null }
         ]
       }
     }
