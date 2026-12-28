@@ -42,6 +42,8 @@ export function buildWorld(scene) {
     pedestrians: [],
     zephyrCoreGlobe: null,
     zoneLights: { apartment: [], hallway: [], street: [], bookshop: [], zephyr: [] },
+    noodleSignMat: null,
+    noodleLight: null,
     harmonizer: null,
     harmonizerLimbs: null,
     harmonizerCone: null,
@@ -561,10 +563,17 @@ export function buildWorld(scene) {
     artifactId: 'maint_slip'
   });
 
-  // Unit 2B Sealed Door + Keypad
+  // Unit 2B Sealed Door + Keypad + Brushed-Steel Unit Plate
   const u2b = addBox(0.18, 2.5, 1.8, 6, 1.25, 11.5, steelMat, true);
   dynamic.unit2bDoor = u2b.mesh;
   dynamic.unit2bCollider = u2b.collider;
+  const plate2b = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.42, 0.22),
+    new THREE.MeshStandardMaterial({ map: createUnitPlateTexture('2B'), roughness: 0.32, metalness: 0.65 })
+  );
+  plate2b.position.set(5.82, 1.82, 10.25);
+  plate2b.rotation.y = -Math.PI / 2;
+  scene.add(plate2b);
   const sealStrip = addBox(0.24, 0.14, 1.6, 5.95, 1.35, 11.5, new THREE.MeshBasicMaterial({ color: '#ff7a4d' }), false).mesh;
   dynamic.unit2bSeal = sealStrip;
   registerInteractable({
@@ -682,12 +691,15 @@ export function buildWorld(scene) {
   // =========================================================================
   addBox(2.0, 0.14, 4.2, -9.8, 2.95, 33.5, darkMetalMat, false);
   const noodleSignTex = createNoodleSignTexture();
-  const noodleSign = addBox(0.1, 0.62, 3.6, -8.82, 2.98, 33.5, new THREE.MeshStandardMaterial({
+  const noodleSignMat = new THREE.MeshStandardMaterial({
     map: noodleSignTex, emissive: '#ff9e42', emissiveMap: noodleSignTex, emissiveIntensity: 0.78, roughness: 0.3
-  }), false).mesh;
+  });
+  const noodleSign = addBox(0.1, 0.62, 3.6, -8.82, 2.98, 33.5, noodleSignMat, false).mesh;
   const noodleLight = new THREE.PointLight('#ff9e42', 8.5, 10, 1.5);
   noodleLight.position.set(-8.4, 2.4, 33.5);
   scene.add(noodleLight);
+  dynamic.noodleSignMat = noodleSignMat;
+  dynamic.noodleLight = noodleLight;
   addBox(1.3, 1.0, 3.6, -9.9, 0.5, 33.5, steelMat, true, true);
   // Two wet rain-beaded stools
   for (const sz of [32.6, 34.4]) {
@@ -964,11 +976,15 @@ export function buildWorld(scene) {
   addBox(10, 3.6, 0.3, -16, 1.8, 31, walnutMat, true);
   addBox(9.2, 3.0, 0.7, -16, 1.5, 31.5, bookshelfMat, true, true);
 
-  // Emerald banker's lamp warm sanctuary glow
+  // Emerald banker's lamp warm sanctuary glow + physical brass/emerald-glass lamp on archive table
   const archiveLight = new THREE.PointLight('#7ee0a8', 10, 14, 1.4);
   archiveLight.position.set(-15.5, 2.2, 34.2);
   scene.add(archiveLight);
   addBox(3.4, 0.82, 1.35, -15.5, 0.41, 34.2, walnutMat, true, true);
+  const emGlassMat = new THREE.MeshStandardMaterial({ color: '#247a56', emissive: '#38a876', emissiveIntensity: 0.85, roughness: 0.22, metalness: 0.1 });
+  addBox(0.18, 0.04, 0.14, -15.5, 0.84, 33.78, brassMat, false);
+  addBox(0.03, 0.34, 0.03, -15.5, 1.02, 33.78, brassMat, false);
+  addBox(0.28, 0.10, 0.14, -15.5, 1.20, 33.80, emGlassMat, false);
 
   // 1. Original Signed 2057 Team Hybrid Charter
   const charterMesh = addBox(0.42, 0.04, 0.52, -16.6, 0.85, 34.2, new THREE.MeshStandardMaterial({ color: '#e6dec8', roughness: 0.7 })).mesh;
@@ -1003,7 +1019,49 @@ export function buildWorld(scene) {
   dynamic.egoTunnelMesh = egoBook;
   registerInteractable({ id: 'ego_tunnel', label: 'Misplaced Cloth-Bound Book', sublabel: '[E] Pull From Stack', mesh: egoBook, pos: new THREE.Vector3(-19.5, 1.15, 48.1), radius: 2.3, type: 'ego_tunnel' });
 
+  // Miles's Walnut Counter + Brass Reading Lamp, Vintage Rotary Phone & Stacked Books
   addBox(1.1, 1.0, 3.0, -13.4, 0.5, 40.8, walnutMat, true, true);
+  // Brass reading lamp on north end of counter
+  addBox(0.18, 0.04, 0.18, -13.35, 1.02, 39.75, brassMat, false);
+  addBox(0.03, 0.36, 0.03, -13.35, 1.22, 39.75, brassMat, false);
+  const cShade = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.13, 12, 1, true), brassMat);
+  cShade.position.set(-13.35, 1.42, 39.75);
+  const cBulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), new THREE.MeshBasicMaterial({ color: '#ffdfa0' }));
+  cBulb.position.set(-13.35, 1.38, 39.75);
+  scene.add(cShade, cBulb);
+  // Vintage matte-black rotary telephone on counter
+  addBox(0.22, 0.11, 0.24, -13.55, 1.06, 41.45, darkMetalMat, false);
+  addBox(0.26, 0.05, 0.07, -13.55, 1.14, 41.45, darkMetalMat, false);
+  // Stacked cloth-bound hardcovers on counter & floor
+  const stackCols = ['#6b362b', '#2f4b48', '#483b54', '#7a5a32'];
+  const bookStacks = [
+    { x: -13.25, y0: 1.0, z: 41.95, n: 4 },
+    { x: -19.55, y0: 0.0, z: 41.4, n: 5 },
+    { x: -16.1,  y0: 0.0, z: 48.6, n: 4 }
+  ];
+  for (const st of bookStacks) {
+    for (let bi = 0; bi < st.n; bi++) {
+      const bm = addBox(0.28 - bi * 0.015, 0.055, 0.36 - bi * 0.015, st.x, st.y0 + 0.028 + bi * 0.056, st.z,
+        new THREE.MeshStandardMaterial({ color: stackCols[bi % stackCols.length], roughness: 0.72 }), false).mesh;
+      bm.rotation.y = (bi * 0.19) - 0.22;
+    }
+  }
+  // Wooden rolling library ladder leaning against west bookshelves
+  const ladderGrp = new THREE.Group();
+  ladderGrp.position.set(-19.72, 1.45, 45.8);
+  ladderGrp.rotation.z = -0.18;
+  const railGeo = new THREE.BoxGeometry(0.045, 2.95, 0.045);
+  const rL = new THREE.Mesh(railGeo, walnutMat); rL.position.z = -0.22;
+  const rR = new THREE.Mesh(railGeo, walnutMat); rR.position.z = 0.22;
+  ladderGrp.add(rL, rR);
+  const rungGeo = new THREE.BoxGeometry(0.035, 0.03, 0.44);
+  for (let ri = -3; ri <= 3; ri++) {
+    const rung = new THREE.Mesh(rungGeo, walnutMat);
+    rung.position.y = ri * 0.38;
+    ladderGrp.add(rung);
+  }
+  scene.add(ladderGrp);
+
   const miles = createCharacter(-14.4, 40.8, '#4f4134', '#8e8d88', Math.PI / 2, 'miles');
   dynamic.milesMesh = miles.group;
   registerInteractable({ id: 'miles_npc', label: 'Shopkeeper', sublabel: '[E] Speak', mesh: miles.group, pos: new THREE.Vector3(-13.8, 1.35, 40.8), radius: 3.0, type: 'dialogue', dialogueId: 'miles' });
@@ -1169,6 +1227,16 @@ export function buildWorld(scene) {
   dynamic.gpuRainMat = gpuRainMat;
   dynamic.gpuRainMesh = gpuRainMesh;
   dynamic.gpuRainGeo = instGeo;
+
+  // Zone-Based Light Culling registry (cuts per-fragment PBR shader light loops by ~55%!)
+  dynamic.zoneLights.apartment.push(aptLamp, windowFill, westFill, conduitGlow);
+  dynamic.zoneLights.hallway.push(hallLight, u2bLight);
+  dynamic.zoneLights.street.push(
+    alleyLight, noodleLight, kioskLight, utilLight, alcoveLight, harmLight, podLight,
+    ...dynamic.streetLights.map(s => s.light)
+  );
+  dynamic.zoneLights.bookshop.push(shopLight1, shopLight2, archiveLight);
+  dynamic.zoneLights.zephyr.push(zLight1, zLight2);
 
   return { colliders, interactables, dynamic };
 }

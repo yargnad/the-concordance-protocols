@@ -595,6 +595,24 @@ function renderDialogueNode(dlg, nodeId) {
   document.getElementById('dlg-meta').textContent = dlg.meta;
   document.getElementById('dlg-text').textContent = node.text;
 
+  // Show 35mm noir character portrait when available
+  const portraitEl = document.getElementById('dlg-portrait');
+  if (portraitEl) {
+    const sp = (dlg.speaker || '').toLowerCase();
+    let pKey = '';
+    if (sp.includes('clara')) pKey = 'clara';
+    else if (sp.includes('miles')) pKey = 'miles';
+    else if (sp.includes('elena')) pKey = 'elena';
+    else if (sp.includes('thorne')) pKey = 'thorne';
+    else if (sp.includes('jonas')) pKey = 'jonas';
+    if (pKey) {
+      portraitEl.src = `./textures/portraits/${pKey}.jpg`;
+      portraitEl.classList.remove('hidden');
+    } else {
+      portraitEl.classList.add('hidden');
+    }
+  }
+
   // Speak NPC voice line automatically!
   state.lastSpokenText = node.text;
   state.lastSpokenProfile = dlg.voice || 'chorus';
@@ -1107,6 +1125,28 @@ function detectZone(x, z) {
   return { id: 'street', label: 'OLD DISTRICT · 4TH STREET', surface: 'wet' };
 }
 
+function applyZoneLightCulling(zoneId) {
+  const zl = world.dynamic.zoneLights;
+  if (!zl) return;
+  const active = new Set();
+  if (zoneId === 'zephyr') {
+    active.add('zephyr');
+  } else if (zoneId === 'apartment') {
+    active.add('apartment'); active.add('hallway');
+  } else if (zoneId === 'hallway' || zoneId === 'unit2b') {
+    active.add('apartment'); active.add('hallway'); active.add('street');
+  } else if (zoneId === 'bookshop') {
+    active.add('bookshop'); active.add('street');
+  } else {
+    active.add('street'); active.add('hallway'); active.add('bookshop');
+  }
+  for (const [k, lights] of Object.entries(zl)) {
+    const on = active.has(k);
+    for (const l of lights) l.visible = on;
+  }
+}
+applyZoneLightCulling(state.currentZone);
+
 // ============================================================================
 // MAIN ANIMATION LOOP
 // ============================================================================
@@ -1192,6 +1232,13 @@ function animate(now) {
       rb.scale.setScalar(s);
       if (rb.material) rb.material.opacity = pulse;
     }
+  }
+  if (world.dynamic.noodleSignMat && world.dynamic.noodleLight && world.dynamic.noodleLight.visible) {
+    const nf = Math.sin(elapsed * 7.3) * Math.sin(elapsed * 23.1);
+    const dip = nf > 0.86 ? 0.36 : 1.0;
+    const brownMul = state.brownoutActive ? 0.35 : 1.0;
+    world.dynamic.noodleSignMat.emissiveIntensity = 0.78 * dip * brownMul;
+    world.dynamic.noodleLight.intensity = 8.5 * dip * brownMul;
   }
 
   // City Brownout Cycle (every 32s, dips for 9s)
@@ -1293,8 +1340,9 @@ function animate(now) {
       state.currentZone = zInfo.id;
       elZone.textContent = zInfo.label;
       sound.setEnvironment(zInfo.id);
-      // Zone-based Reflector culling: skip 4 planar mirror passes indoors!
+      // Zone-based Reflector & Light culling: skip 4 planar mirror passes indoors + distant PointLights!
       world.dynamic.puddles.forEach(m => { m.visible = config.puddles && zInfo.id === 'street'; });
+      applyZoneLightCulling(zInfo.id);
       if (zInfo.id === 'bookshop' && prev === 'street') {
         sound.playShopBell();
         if (!state.enteredBookshopOnce) {
